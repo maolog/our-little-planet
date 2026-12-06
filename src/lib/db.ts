@@ -3,6 +3,8 @@ import { existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { DEMO_RESET_MINUTES, IS_DEMO } from "./demo";
 import { rebuildEntryRefs } from "./entryRefs";
+import { hashPassword } from "./password";
+import { SEED_ACCOUNTS } from "./seedAccounts";
 
 export const DATA_DIR = path.join(process.cwd(), "data");
 export const MEDIA_DIR = path.join(DATA_DIR, "media");
@@ -12,6 +14,16 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS settings (
   key   TEXT PRIMARY KEY,
   value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS users ( -- 用户名+密码账号（取代双口令）；id 沿用 created_by 词表：author=他 reader=她
+  id                 TEXT PRIMARY KEY,
+  username           TEXT NOT NULL UNIQUE,      -- 登录名（查询时忽略大小写）
+  password_hash      TEXT NOT NULL,             -- scrypt 加盐哈希，格式 scrypt$N$r$p$salt$hash
+  role               TEXT NOT NULL DEFAULT 'member', -- admin=管理员（设置/彩蛋/访客），member=成员
+  display_name       TEXT,                      -- 显示名
+  must_change_password INTEGER NOT NULL DEFAULT 0,   -- 1=首次登录必须改密码
+  created_at         TEXT NOT NULL,
+  updated_at         TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS entries (
   id         TEXT PRIMARY KEY,
@@ -26,7 +38,7 @@ CREATE TABLE IF NOT EXISTS entries (
   layout     TEXT,                      -- 自由拼贴页（board）：元素布局 JSON
   ref_media  TEXT,                      -- 引用的相册照片/视频 JSON：[{id,caption,sort}]（条目本体不拥有它们）
   tags       TEXT,                      -- 相册标签 JSON：["青海之行",...]（相册墙按它筛选）
-  created_by TEXT NOT NULL DEFAULT 'author', -- 发布者：author = 他（作者口令），reader = 她（读者密码）
+  created_by TEXT NOT NULL DEFAULT 'author', -- 发布者：两个账号的 id（author / reader，沿用老词表）
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
@@ -51,6 +63,12 @@ CREATE TABLE IF NOT EXISTS media (
 CREATE INDEX IF NOT EXISTS idx_media_entry ON media(entry_id, sort);
 CREATE INDEX IF NOT EXISTS idx_entries_date ON entries(entry_date DESC, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_media_live_video ON media(live_video_id);
+CREATE TABLE IF NOT EXISTS entry_views ( -- 已查看：谁翻看过哪一页（两人互相看到「他/她已查看」）
+  entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
+  viewer   TEXT NOT NULL,                   -- 'author' | 'reader'
+  seen_at  TEXT NOT NULL,
+  PRIMARY KEY (entry_id, viewer)
+);
 CREATE TABLE IF NOT EXISTS entry_media_refs ( -- 条目引用的媒体（ref_media + 拼贴 layout 抽出来）：
   media_id TEXT NOT NULL,                    -- 访客可见性判断按 media_id 点查，替代 ref_media/layout 的 LIKE 全表扫描
   entry_id TEXT NOT NULL REFERENCES entries(id) ON DELETE CASCADE,
@@ -128,6 +146,18 @@ CREATE TABLE IF NOT EXISTS screenings ( -- 放映室：一段完整的纪念视�
 );
 `;
 
+/** 种子账号（幂等，账号清单见 seedAccounts.ts），都要求首登改密。
+ *  reset=true（演示站每次快照重置后）先清空再种，保证演示站的口令永远是默认那对 */
+function seedDefaultUsers(db: Database.Database, reset = false): void {
+  if (reset) db.exec("DELETE FROM users");
+  const insert = db.prepare(
+    `INSERT OR IGNORE INTO users (id, username, password_hash, role, display_name, must_change_password, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 1, ?, ?)`
+  );
+  const now = new Date().toISOString();
+  for (const a of SEED_ACCOUNTS) insert.run(a.id, a.username, hashPassword(a.password), a.role, a.displayName, now, now);
+}
+
 declare global {
   var __journalDb: Database.Database | undefined;
 }
@@ -192,7 +222,7 @@ function getDb(): Database.Database {
     } catch {
       /* 列已存在 */
     }
-    // 发布者归属：作者口令发的记 author，读者密码（她）发的记 reader；老数据默认归他
+    // 发布者归属：哪个账号发的记哪个账号 id（author / reader）；老数据默认归 author
     try {
       db.exec("ALTER TABLE entries ADD COLUMN created_by TEXT NOT NULL DEFAULT 'author'");
     } catch {
@@ -210,6 +240,14 @@ function getDb(): Database.Database {
     } catch {
       /* 列已存在 */
     }
+    // 痕迹的操作者：两人对等后印章/评论都要记是谁留的（老数据没有＝她留的）
+    try {
+      db.exec("ALTER TABLE marks ADD COLUMN actor TEXT");
+    } catch {
+      /* 列已存在 */
+    }
+    // 默认账号（幂等）：管理员他 / 成员她，都带「首登必须改密」标记
+    seedDefaultUsers(db);
     try {
       db.exec(
         `UPDATE media SET tags = (SELECT tags FROM entries WHERE entries.id = media.entry_id)
@@ -263,6 +301,7 @@ const DEMO_SNAPSHOT_TABLES = [
   "settings",
   "tags",
   "entries",
+  "entry_views",
   "entry_media_refs",
   "media",
   "milestones",
@@ -301,6 +340,8 @@ function restoreDemoSnapshot(db: Database.Database): void {
   } finally {
     db.exec("DETACH DATABASE demo_snap");
   }
+  // 演示站的账号跟着重置回默认口令（快照库里没有 users 表，上面的拷贝碰不到它）
+  seedDefaultUsers(db, true);
 }
 
 export const db = getDb();
@@ -318,9 +359,9 @@ export type EntryRow = {
   layout: string | null;
   ref_media: string | null;
   tags: string | null;
-  /** 访客模式：public = 不登录也能看，private = 仅她（输密码）可见 */
+  /** 访客模式：public = 不登录也能看，private = 仅登录后可见 */
   visibility: "public" | "private";
-  /** 发布者：author = 他（作者口令），reader = 她（读者密码） */
+  /** 发布者：两个账号的 id（author / reader，沿用老词表） */
   created_by: "author" | "reader";
   created_at: string;
   updated_at: string;

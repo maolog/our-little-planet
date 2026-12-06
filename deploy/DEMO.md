@@ -36,9 +36,8 @@ cat > .env.local <<'EOF'
 NEXT_PUBLIC_DEMO_MODE=1
 # 多少分钟重置一次内存数据
 DEMO_RESET_MINUTES=10
-# 演示密码就用在界面上公开提示的那两个
-READER_PASSWORD=0520
-AUTHOR_PASSWORD=write-for-her
+# 演示密码 = 界面上公开提示的种子账号（Marshall / 1121、Evelyn / 0428，
+# 见 src/lib/seedAccounts.ts；账号在库里，不在 env）
 # openssl rand -hex 32 生成一次
 AUTH_SECRET=换成随机长字符串
 # 快捷指令通道：不填 = 关闭（演示站建议关着；想开就填个演示值）

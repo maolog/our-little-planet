@@ -9,6 +9,7 @@ import { pickOf, tiltOf, TAPE_TONES } from "@/lib/tilt";
 import { WashiTape } from "@/components/journal/WashiTape";
 import { SeenStamp } from "@/components/marks/SeenStamp";
 import { CommentBox } from "@/components/marks/CommentBox";
+import type { SeenState } from "@/lib/marks";
 import { useT } from "@/i18n/LocaleProvider";
 
 function fmtDur(sec: number | null): string {
@@ -49,15 +50,18 @@ function VideoStage({
 }
 
 /** 海报墙 + 影院浮层：点开海报进「放映」，暗场里放完整成片，
- *  映后有已阅印章和观后感（和她其他痕迹一处收） */
+ *  映后有已阅印章和观后感（两人的痕迹一处收） */
 export function ScreeningWall({
   screenings,
   author,
   reader,
+  seens,
 }: {
   screenings: Screening[];
   author: boolean;
   reader: boolean;
+  /** 每场放映的已阅印章（我盖的 + 对方盖的）；缺省 = 都还没盖 */
+  seens?: Record<string, SeenState>;
 }) {
   const t = useT();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -219,7 +223,7 @@ export function ScreeningWall({
                 <div className="mt-6">
                   <div className="mb-4 flex items-center justify-between gap-4 px-1">
                     <p className="font-script text-2xl text-rose-deep">{t("screening.after")}</p>
-                    <SeenStamp entryId={open.id} seenAt={null} />
+                    <SeenStamp entryId={open.id} seen={reader ? seens?.[open.id] ?? null : null} />
                   </div>
                   <CommentBox
                     entryId={open.id}

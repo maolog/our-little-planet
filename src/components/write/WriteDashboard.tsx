@@ -31,20 +31,19 @@ import {
 } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { useToast } from "@/components/Toast";
-import type { SiteSettings } from "@/lib/settings";
 import type { BoardLayout } from "@/lib/board";
 import { MAX_TAGS_PER_ENTRY, tagColor } from "@/lib/tags";
 import { Sticker as StickerBadge, STICKER_NAMES, type StickerName } from "@/components/journal/Sticker";
 import { EntryForm, type EntryDTO, type FormKind } from "./EntryForm";
 import { BoardEditor } from "./BoardEditor";
-import { SettingsForm } from "./SettingsForm";
 import { TagDropdown } from "./TagDropdown";
 import { Lightbox, type LightboxPhoto } from "@/components/album/Lightbox";
 import { EggForm, isEggArrived, type EggDTO } from "./EggManager";
 import { MilestoneForm, type AlbumPickItem, type MilestoneDTO } from "./MilestoneManager";
 import { ScreeningForm } from "@/components/screenings/ScreeningManager";
 import type { Screening } from "@/lib/screenings";
-import { READER_NAME } from "@/lib/reader";
+import { READER_NAME, WRITER_NAME } from "@/lib/reader";
+import type { ViewsState } from "@/lib/entryViews";
 import { useT } from "@/i18n/LocaleProvider";
 import type { Dict } from "@/i18n/dict";
 
@@ -78,8 +77,8 @@ type Row =
   | { t: "screening"; kind: "screening"; date: string; screening: Screening }
   | { t: "egg"; kind: "egg"; date: string; egg: EggDTO };
 
-type Tab = "write" | "list" | "settings";
-const TAB_KEYS: Tab[] = ["write", "list", "settings"];
+type Tab = "write" | "list";
+const TAB_KEYS: Tab[] = ["write", "list"];
 /** /write?type=photo 从各菜单页的添加按钮直达对应新增模块 */
 const TYPE_KEYS: FormKind[] = ["journal", "photo", "quote", "letter", "milestone", "screening", "egg"];
 
@@ -390,8 +389,9 @@ function MediaManager({
 
 function DashboardInner({
   initialEntries,
+  viewer,
+  views,
   canManage,
-  settings,
   publishTypes,
   initialEggs,
   initialMilestones,
@@ -404,11 +404,13 @@ function DashboardInner({
   editId,
 }: {
   initialEntries: EntryDTO[];
-  /** 能不能进「本子信息」等管理区：他（作者口令）能，她（读者密码）不能 */
+  /** 当前登录人（'author'=他 / 'reader'=她）；写作台只有登录能进 */
+  viewer?: string | null;
+  /** 各条目的已查看回执（谁翻过），服务端算好传入 */
+  views?: Record<string, ViewsState>;
+  /** 能不能进「本子信息」等管理区：只有管理员（设置已独立到 /write/settings） */
   canManage: boolean;
-  /** 只在能进管理区时才从服务端传下来（不进读者的 RSC payload） */
-  settings?: SiteSettings;
-  /** 她被授予的发表类型（服务端按 settings.shePublishTypes 算好传入，只传类型名）；他不传＝不限 */
+  /** 被授予的发表类型（只传类型名）；不传＝不限 */
   publishTypes?: readonly string[];
   initialEggs: EggDTO[];
   initialMilestones: MilestoneDTO[];
@@ -443,7 +445,7 @@ function DashboardInner({
       ? (initialTypeRaw as FormKind)
       : undefined;
   const initialTab =
-    TAB_KEYS.includes(initialTabRaw as Tab) && (initialTabRaw !== "settings" || canManage) && (initialTabRaw !== "write" || canWrite)
+    TAB_KEYS.includes(initialTabRaw as Tab) && (initialTabRaw !== "write" || canWrite)
       ? (initialTabRaw as Tab)
       : canWrite
         ? "write"
@@ -816,10 +818,6 @@ function DashboardInner({
               ? [{ value: "write" as Tab, label: editingSomething ? t("wd.tabEdit") : t("wd.tabWrite"), icon: PencilSimple, cls: "bg-rose-soft text-rose-deep" }]
               : []),
             { value: "list" as Tab, label: t("wd.tabAll"), icon: Stack, cls: "bg-mist text-ink" },
-            // 「本子信息」只有他能进（她只写内容，不改本子设置）
-            ...(canManage
-              ? [{ value: "settings" as Tab, label: t("wd.tabSettings"), icon: GearSix, cls: "bg-butter text-ink" }]
-              : []),
           ]
         ).map(({ value, label, icon: Icon, cls }) => (
           <button
@@ -845,7 +843,15 @@ function DashboardInner({
         </Link>
         {canManage && (
           <>
-            {/* 访客记录：谁（IP/城市）什么时候来逛过 —— 隐私统计，只有他能看 */}
+            {/* 本子信息（站点设置）：独立成页，只有管理员能进 */}
+            <Link
+              href="/write/settings"
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-butter px-4 py-2 text-sm font-bold text-ink transition-all duration-300 ease-spring hover:-translate-y-px"
+            >
+              <GearSix weight="fill" className="size-4" />
+              {t("wd.tabSettings")}
+            </Link>
+            {/* 访客记录：谁（IP/城市）什么时候来逛过 —— 隐私统计，只有管理员能看 */}
             <Link
               href="/write/visitors"
               className="flex shrink-0 items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-bold text-ink transition-all duration-300 ease-spring hover:-translate-y-px"
@@ -1084,6 +1090,13 @@ function DashboardInner({
                 const e = row.entry;
                 const meta = TYPE_META[e.type] ?? TYPE_META.journal;
                 const may = rowPublishable(row);
+                // 对方已查看的回执（自己翻过的不标）：进这一页时服务端记的
+                const seenByOther = viewer
+                  ? viewer === "author"
+                    ? (views?.[e.id]?.reader ?? null)
+                    : (views?.[e.id]?.author ?? null)
+                  : null;
+                const otherName = viewer === "author" ? READER_NAME : WRITER_NAME;
                 return (
                   <div key={e.id}>
                     <div
@@ -1121,6 +1134,11 @@ function DashboardInner({
                           {isScheduled(e) && (
                             <span className="rounded-full bg-butter px-2 py-0.5 font-bold text-ink">
                               {t("wd.scheduled", { date: e.reveal_at!.replaceAll("-", ".") })}
+                            </span>
+                          )}
+                          {seenByOther && (
+                            <span className="rounded-full bg-matcha/50 px-2 py-0.5 font-bold text-ink">
+                              {t("wd.viewedBy", { name: otherName, time: fmtCST(seenByOther) })}
                             </span>
                           )}
                           {(e.tags ?? []).map((tg) => (
@@ -1365,7 +1383,6 @@ function DashboardInner({
           </div>
         )}
 
-        {tab === "settings" && canManage && settings && <SettingsForm initial={settings} />}
       </div>
     </div>
   );
@@ -1373,11 +1390,13 @@ function DashboardInner({
 
 export function WriteDashboard(props: {
   initialEntries: EntryDTO[];
-  /** 能不能进「本子信息」等管理区：他（作者口令）能，她（读者密码）不能 */
+  /** 当前登录人（'author'=他 / 'reader'=她） */
+  viewer?: string | null;
+  /** 各条目的已查看回执（谁翻过），服务端算好传入 */
+  views?: Record<string, ViewsState>;
+  /** 能不能进「本子信息」等管理区：只有管理员（设置已独立到 /write/settings） */
   canManage: boolean;
-  /** 只在能进管理区时才传（不进读者的 RSC payload） */
-  settings?: SiteSettings;
-  /** 她被授予的发表类型（只传类型名）；他不传＝不限 */
+  /** 被授予的发表类型（只传类型名）；不传＝不限 */
   publishTypes?: readonly string[];
   initialEggs: EggDTO[];
   initialMilestones: MilestoneDTO[];

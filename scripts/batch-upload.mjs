@@ -3,15 +3,16 @@
 // 走和网页一样的三步上传 + 按拍摄日期（文件名）分页建「存照片」条目；livp 自动拆成 照片+Live 视频。
 // 幂等：处理过的文件记在 .batch-upload-manifest.json，中断后重跑会跳过。
 // 连接：BASE 指向站点（默认 http://localhost:3000；线上可用 SSH 隧道转发到本机端口），配了 OSS 时大文件直传签名地址。
-// 用法：AUTHOR_PASSWORD=作者口令 BASE=https://example.com node scripts/batch-upload.mjs <文件夹>
+// 用法：PEN_USERNAME=用户名 PEN_PASSWORD=密码 BASE=https://example.com node scripts/batch-upload.mjs <文件夹>
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 import { unzipSync } from "fflate";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
-const AUTHOR_PASSWORD = process.env.AUTHOR_PASSWORD;
-if (!AUTHOR_PASSWORD) {
-  console.error("缺 AUTHOR_PASSWORD 环境变量（线上作者口令）");
+const PEN_USERNAME = process.env.PEN_USERNAME;
+const PEN_PASSWORD = process.env.PEN_PASSWORD;
+if (!PEN_USERNAME || !PEN_PASSWORD) {
+  console.error("缺 PEN_USERNAME / PEN_PASSWORD 环境变量（线上任一账号的用户名和密码）");
   process.exit(1);
 }
 const ROOT = process.argv[2];
@@ -24,9 +25,9 @@ if (!ROOT || !existsSync(ROOT)) {
 const loginRes = await fetch(`${BASE}/api/pen`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ password: AUTHOR_PASSWORD }),
+  body: JSON.stringify({ username: PEN_USERNAME, password: PEN_PASSWORD }),
 });
-if (!loginRes.ok) throw new Error(`作者口令不对 (${loginRes.status})`);
+if (!loginRes.ok) throw new Error(`账号或密码不对 (${loginRes.status})`);
 const penCookie = (loginRes.headers.get("set-cookie") ?? "").split(";")[0];
 
 // ---------- 工具 ----------

@@ -6,10 +6,12 @@ import { PenNib } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/i18n/LocaleProvider";
 
-/** /write 的作者口令门。笔是限时的：不勾「这台设备是我自己的」，
+/** /write 的登录门：用户名 + 密码（两人对等，谁登录谁就能写）。
+ *  笔是限时的：不勾「这台设备是我自己的」，
  *  默认几小时后自动收回（在别人手机上拿过一次笔也不会一直挂着） */
 export function PenGate({ demoHint }: { demoHint?: string }) {
   const t = useT();
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState("");
@@ -23,13 +25,19 @@ export function PenGate({ demoHint }: { demoHint?: string }) {
     setBusy(true);
     setError("");
     try {
-      // /api/lock：读者密码和作者口令都收（她凭读者密码进来写作，他凭作者口令拿笔）
+      // /api/lock：用户名+密码，登录成功同时拿到读会话和写会话
       const res = await fetch("/api/lock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password, remember }),
+        body: JSON.stringify({ username, password, remember }),
       });
       if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { mustChange?: boolean };
+        // 还没改过默认密码：先带去 /account 改密；否则重新加载拿写作台
+        if (data.mustChange) {
+          window.location.href = "/account";
+          return;
+        }
         window.location.reload();
         return;
       }
@@ -56,16 +64,28 @@ export function PenGate({ demoHint }: { demoHint?: string }) {
         <h1 className="mt-4 text-3xl font-bold">{t("gate.title")}</h1>
         <p className="mt-3 text-ink-soft">{t("gate.sub")}</p>
         <input
+          type="text"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder={t("gate.username")}
+          autoFocus
+          autoComplete="username"
+          aria-label={t("gate.username")}
+          className={cn(
+            "mt-7 w-full rounded-2xl border-2 bg-paper px-4 py-3 text-center text-lg placeholder:text-ink-soft/50",
+            error ? "border-rose-deep/60" : "border-ink/15 focus:border-rose"
+          )}
+        />
+        <input
           ref={inputRef}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder={t("gate.placeholder")}
-          autoFocus
-          autoComplete="off"
+          autoComplete="current-password"
           aria-label={t("gate.aria")}
           className={cn(
-            "mt-7 w-full rounded-2xl border-2 bg-paper px-4 py-3 text-center text-lg tracking-[0.2em] placeholder:tracking-normal placeholder:text-ink-soft/50",
+            "mt-4 w-full rounded-2xl border-2 bg-paper px-4 py-3 text-center text-lg tracking-[0.2em] placeholder:tracking-normal placeholder:text-ink-soft/50",
             error ? "border-rose-deep/60" : "border-ink/15 focus:border-rose"
           )}
         />
@@ -82,7 +102,11 @@ export function PenGate({ demoHint }: { demoHint?: string }) {
           />
           {t("gate.remember")}
         </label>
-        <button type="submit" disabled={busy || password.length === 0} className="btn-primary mt-5 w-full justify-center">
+        <button
+          type="submit"
+          disabled={busy || password.length === 0 || username.length === 0}
+          className="btn-primary mt-5 w-full justify-center"
+        >
           {busy ? t("gate.busy") : t("gate.submit")}
         </button>
         <Link href="/" className="link-soft mt-5 text-sm">

@@ -32,16 +32,7 @@ export default async function LockPage({
         <PaletteToggle className="rounded-full bg-paper/60 backdrop-blur" />
         <ThemeToggle className="bg-paper/60 backdrop-blur" />
       </div>
-      <LockForm
-        next={next}
-        demoHint={
-          IS_DEMO
-            ? translate(await getLocale(), "lock.demoHint", {
-                password: process.env.READER_PASSWORD ?? "0520",
-              })
-            : undefined
-        }
-      />
+      <LockForm next={next} demoHint={IS_DEMO ? translate(await getLocale(), "lock.demoHint") : undefined} />
     </main>
   );
 }

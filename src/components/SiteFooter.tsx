@@ -6,7 +6,7 @@ import { DoodleDivider } from "./journal/DoodleDivider";
 import { LockButton } from "./LockButton";
 import { useT } from "@/i18n/LocaleProvider";
 
-/** 页脚：她本人能「合上本子」退出登录；访客的入口在导航栏右上的小锁，这里不重复放。
+/** 页脚：登录的人能「合上本子」退出登录；访客的入口在导航栏右上的小锁，这里不重复放。
  *  藏了一扇隐蔽的门：2.5 秒内连点 5 下底部那行手写标语，会露出通向 /desk 的入口 */
 export function SiteFooter({ reader = false }: { reader?: boolean }) {
   const t = useT();

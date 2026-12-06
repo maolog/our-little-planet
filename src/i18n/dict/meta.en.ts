@@ -8,8 +8,9 @@ export const en: Record<keyof MetaMessages, string> = {
   "meta.quotes": "Quote wall",
   "meta.timeline": "Milestones",
   "meta.screenings": "Screening room",
-  "meta.marks": "Her traces",
+  "meta.marks": "Our traces",
   "meta.schedule": "Schedule · Screening room",
   "meta.visitors": "Visitor log",
+  "meta.settings": "Book info",
   "meta.someday": "Someday",
 };

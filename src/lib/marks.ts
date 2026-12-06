@@ -2,9 +2,11 @@ import { db, type MediaRow } from "./db";
 import { getMediaById, publicMedia } from "./media";
 import { newId, nowISO } from "./ids";
 
-/** 她留下的痕迹：手账页/信末尾的「已阅」印章，和页面下的评论。
- *  印章每页只有一枚（重复盖返回原来那枚的日期）；评论可以留很多条，
- *  支持文字 + emoji + 图片（图片本体存在 media 表，这里只记 id 数组）。 */
+/** 痕迹：手账页/信末尾的「已阅」印章，和页面下的评论。
+ *  两人对等后印章/评论都记操作者（marks.actor：'author'=他 / 'reader'=她），
+ *  双向可见——每人每页一枚章，评论各自看得出是谁留的。
+ *  老数据没有 actor 按她（reader）算。评论支持文字 + emoji + 图片
+ *  （图片本体存在 media 表，这里只记 id 数组）。 */
 
 export type MarkRow = {
   id: string;
@@ -13,6 +15,7 @@ export type MarkRow = {
   body: string | null;
   media_ids: string | null;
   created_at: string;
+  actor: string | null;
 };
 
 /** 评论里引用的一张图（url 走带鉴权的 /api/media） */
@@ -28,7 +31,12 @@ export type ReplyItem = {
   body: string;
   createdAt: string;
   media: MarkMedia[];
+  actor: string; // 'author' | 'reader'
+  mine: boolean; // 是不是当前登录人留的（由 repliesFor 按 viewer 算好）
 };
+
+/** 一页的印章状态：mine = 我盖的（有则可点看日期），theirs = 对方盖的（只读展示） */
+export type SeenState = { mine: string | null; theirs: { actor: string; at: string } | null };
 
 function parseMediaIds(raw: string | null): string[] {
   if (!raw) return [];
@@ -53,18 +61,19 @@ function mediaOfMark(raw: string | null): MarkMedia[] {
   return out;
 }
 
-/** 盖章：返回印章日期（ISO）；盖过就返回原来的，不重复盖 */
-export function stampSeen(entryId: string): string {
+/** 盖章：返回印章日期（ISO）；每人每页一枚，重复盖返回原来那枚的日期 */
+export function stampSeen(entryId: string, actor: string): string {
   const existing = db
-    .prepare("SELECT created_at FROM marks WHERE entry_id = ? AND kind = 'seen'")
-    .get(entryId) as { created_at: string } | undefined;
+    .prepare(
+      `SELECT created_at FROM marks WHERE entry_id = ? AND kind = 'seen'
+       AND COALESCE(actor, 'reader') = ?`
+    )
+    .get(entryId, actor) as { created_at: string } | undefined;
   if (existing) return existing.created_at;
   const now = nowISO();
-  db.prepare("INSERT INTO marks (id, entry_id, kind, body, created_at) VALUES (?, ?, 'seen', NULL, ?)").run(
-    newId(),
-    entryId,
-    now
-  );
+  db.prepare(
+    "INSERT INTO marks (id, entry_id, kind, body, created_at, actor) VALUES (?, ?, 'seen', NULL, ?, ?)"
+  ).run(newId(), entryId, now, actor);
   return now;
 }
 
@@ -72,11 +81,11 @@ export const MAX_REPLY_BODY = 300;
 export const MAX_REPLY_IMAGES = 3;
 
 /** 添加评论：文字和图片至少有一样；图片必须是「还没被任何评论认领」的孤儿 photo 行 */
-export function addReply(entryId: string, body: string, mediaIds: string[] = []): ReplyItem {
+export function addReply(entryId: string, body: string, mediaIds: string[] = [], actor = "reader"): ReplyItem {
   const clean = body.trim().slice(0, MAX_REPLY_BODY);
   const ids = [...new Set(mediaIds)].slice(0, MAX_REPLY_IMAGES).filter((id) => /^[a-f0-9]{8,16}$/.test(id));
   if (!clean && ids.length === 0) throw new Error("想说点什么再寄嘛，或者配张图");
-  // 图片必须是刚为她上传的评论图：photo、没挂条目、也没被别的评论用过
+  // 图片必须是刚上传的评论图：photo、没挂条目、也没被别的评论用过
   const claimed = new Set<string>();
   for (const row of db
     .prepare("SELECT media_ids FROM marks WHERE kind = 'reply' AND media_ids IS NOT NULL")
@@ -90,41 +99,70 @@ export function addReply(entryId: string, body: string, mediaIds: string[] = [])
   if (!clean && valid.length === 0) throw new Error("图片好像没传上，重新选一次？");
   const now = nowISO();
   db.prepare(
-    "INSERT INTO marks (id, entry_id, kind, body, media_ids, created_at) VALUES (?, ?, 'reply', ?, ?, ?)"
-  ).run(newId(), entryId, clean || null, valid.length > 0 ? JSON.stringify(valid) : null, now);
-  return { body: clean, createdAt: now, media: mediaOfMark(valid.length > 0 ? JSON.stringify(valid) : null) };
+    "INSERT INTO marks (id, entry_id, kind, body, media_ids, created_at, actor) VALUES (?, ?, 'reply', ?, ?, ?, ?)"
+  ).run(newId(), entryId, clean || null, valid.length > 0 ? JSON.stringify(valid) : null, now, actor);
+  return {
+    body: clean,
+    createdAt: now,
+    media: mediaOfMark(valid.length > 0 ? JSON.stringify(valid) : null),
+    actor,
+    mine: true,
+  };
 }
 
-/** 一批条目里哪些已经盖过章：entry_id -> 印章日期 */
-export function seenMap(entryIds: string[]): Map<string, string> {
-  const map = new Map<string, string>();
+/** 一批条目里各自的印章状态（viewer = 当前登录人，用来分「我盖的/对方盖的」） */
+export function seenMap(entryIds: string[], viewer: string | null): Map<string, SeenState> {
+  const map = new Map<string, SeenState>();
   if (entryIds.length === 0) return map;
   const marks = db
     .prepare(
-      `SELECT entry_id, created_at FROM marks WHERE kind = 'seen'
+      `SELECT entry_id, created_at, COALESCE(actor, 'reader') AS actor FROM marks WHERE kind = 'seen'
        AND entry_id IN (${entryIds.map(() => "?").join(",")})`
     )
-    .all(...entryIds) as { entry_id: string; created_at: string }[];
-  for (const m of marks) map.set(m.entry_id, m.created_at);
+    .all(...entryIds) as { entry_id: string; created_at: string; actor: string }[];
+  for (const m of marks) {
+    const state = map.get(m.entry_id) ?? { mine: null, theirs: null };
+    if (viewer && m.actor === viewer) state.mine = m.created_at;
+    else state.theirs = { actor: m.actor, at: m.created_at };
+    map.set(m.entry_id, state);
+  }
   return map;
 }
 
-export function repliesFor(entryId: string): ReplyItem[] {
+/** 这一页下的评论（按时间正序），mine 标出是不是 viewer 自己留的 */
+export function repliesFor(entryId: string, viewer: string | null): ReplyItem[] {
   const rows = db
     .prepare(
-      "SELECT body, media_ids, created_at FROM marks WHERE entry_id = ? AND kind = 'reply' ORDER BY created_at ASC"
+      "SELECT body, media_ids, created_at, COALESCE(actor, 'reader') AS actor FROM marks WHERE entry_id = ? AND kind = 'reply' ORDER BY created_at ASC"
     )
-    .all(entryId) as { body: string | null; media_ids: string | null; created_at: string }[];
-  return rows.map((r) => ({ body: r.body ?? "", createdAt: r.created_at, media: mediaOfMark(r.media_ids) }));
+    .all(entryId) as { body: string | null; media_ids: string | null; created_at: string; actor: string }[];
+  return rows.map((r) => ({
+    body: r.body ?? "",
+    createdAt: r.created_at,
+    media: mediaOfMark(r.media_ids),
+    actor: r.actor,
+    mine: Boolean(viewer) && r.actor === viewer,
+  }));
 }
 
-/** 作者后台看：所有评论（带上条目/场次信息和图片），新的在前。
+/** 后台看：所有评论（带上条目/场次信息、图片和操作者），新的在前。
  *  痕迹可能挂在条目上，也可能挂在放映室的场次上（观后感），两边都取标题 */
-export function listReplies(): { id: string; body: string; createdAt: string; media: MarkMedia[]; entryId: string; entryTitle: string | null; entryType: string; entryDate: string }[] {
+export function listReplies(): {
+  id: string;
+  body: string;
+  createdAt: string;
+  media: MarkMedia[];
+  actor: string;
+  entryId: string;
+  entryTitle: string | null;
+  entryType: string;
+  entryDate: string;
+}[] {
   return (
     db
       .prepare(
         `SELECT m.id, m.body, m.media_ids, m.created_at AS createdAt, m.entry_id AS entryId,
+                COALESCE(m.actor, 'reader') AS actor,
                 COALESCE(e.title, s.title) AS entryTitle,
                 CASE WHEN e.id IS NOT NULL THEN e.type ELSE 'screening' END AS entryType,
                 COALESCE(e.entry_date, s.premiere_at) AS entryDate
@@ -138,6 +176,7 @@ export function listReplies(): { id: string; body: string; createdAt: string; me
       body: string | null;
       media_ids: string | null;
       createdAt: string;
+      actor: string;
       entryId: string;
       entryTitle: string | null;
       entryType: string;
@@ -148,6 +187,7 @@ export function listReplies(): { id: string; body: string; createdAt: string; me
     body: r.body ?? "",
     createdAt: r.createdAt,
     media: mediaOfMark(r.media_ids),
+    actor: r.actor,
     entryId: r.entryId,
     entryTitle: r.entryTitle,
     entryType: r.entryType,
@@ -155,19 +195,35 @@ export function listReplies(): { id: string; body: string; createdAt: string; me
   }));
 }
 
-/** 作者后台看：最近盖过的章（带上条目信息），新的在前 */
-export function listSeens(limit = 50): { id: string; createdAt: string; entryId: string; entryTitle: string | null; entryType: string; entryDate: string }[] {
+/** 后台看：最近盖过的章（带上条目信息和是谁盖的），新的在前 */
+export function listSeens(limit = 50): {
+  id: string;
+  createdAt: string;
+  actor: string;
+  entryId: string;
+  entryTitle: string | null;
+  entryType: string;
+  entryDate: string;
+}[] {
   return db
     .prepare(
-      `SELECT m.id, m.created_at AS createdAt, m.entry_id AS entryId,
+      `SELECT m.id, m.created_at AS createdAt, COALESCE(m.actor, 'reader') AS actor, m.entry_id AS entryId,
               e.title AS entryTitle, e.type AS entryType, e.entry_date AS entryDate
        FROM marks m LEFT JOIN entries e ON e.id = m.entry_id
        WHERE m.kind = 'seen' ORDER BY m.created_at DESC LIMIT ?`
     )
-    .all(limit) as { id: string; createdAt: string; entryId: string; entryTitle: string | null; entryType: string; entryDate: string }[];
+    .all(limit) as {
+    id: string;
+    createdAt: string;
+    actor: string;
+    entryId: string;
+    entryTitle: string | null;
+    entryType: string;
+    entryDate: string;
+  }[];
 }
 
-/** 她的评论里用过的图片（后台媒体清理参考，暂不对外） */
+/** 评论里用过的图片（后台媒体清理参考，暂不对外） */
 export function replyMediaRows(): MediaRow[] {
   const ids = new Set<string>();
   for (const row of db

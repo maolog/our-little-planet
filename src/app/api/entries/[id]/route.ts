@@ -15,9 +15,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!existing) return NextResponse.json({ error: "这一页不存在" }, { status: 404 });
   const body = (await req.json().catch(() => null)) as Partial<EntryInput> | null;
   if (!body) return NextResponse.json({ error: "内容格式不对" }, { status: 400 });
-  // 她只能动被授予发表的类型（列表的快捷公开开关也走这里；他不限）
+  // 越权类型在这拦下（两人对等后恒真，只拦彩蛋；列表的快捷公开开关也走这里）
   if (!(await isAuthor()) && (!canShePublish(existing.type) || (typeof body.type === "string" && !canShePublish(body.type)))) {
-    return NextResponse.json({ error: "她还不能动这类内容" }, { status: 403 });
+    return NextResponse.json({ error: "彩蛋只有管理员能动" }, { status: 403 });
   }
 
   // 「本子里的一切」列表上的快捷开关：只带 visibility 一个字段
@@ -42,8 +42,9 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   }
   const { id } = await ctx.params;
   const existing = getEntry(id);
+  // 彩蛋只有管理员能删（同 PATCH 的类型闸）
   if (!(await isAuthor()) && existing && !canShePublish(existing.type)) {
-    return NextResponse.json({ error: "她还不能动这类内容" }, { status: 403 });
+    return NextResponse.json({ error: "彩蛋只有管理员能动" }, { status: 403 });
   }
   deleteEntry(id);
   return NextResponse.json({ ok: true });

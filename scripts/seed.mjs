@@ -514,6 +514,6 @@ for (const s of SCREENINGS_DEF) {
 }
 
 console.log(`\n种好了：${CONTENT.length} 页手账、${photoCount} 张照片，外加视频/实况/语音、大事记 ${MILESTONES_DEF.length} 条、彩蛋 ${EGGS_DEF.length} 个、放映室 ${SCREENINGS_DEF.length} 场。`);
-console.log("解锁密码默认 0520，作者口令默认 write-for-her（在 .env.local 里改）。");
+console.log("种子账号：Marshall / 1121（管理员）、Evelyn / 0428（成员），首登强制改密。");
 console.log("演示站部署见 deploy/DEMO.md：NEXT_PUBLIC_DEMO_MODE=1 时整本跑在内存里，随时自动重置。");
 db.close();

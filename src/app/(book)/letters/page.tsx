@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { isAuthor, isReader } from "@/lib/auth";
+import { currentUserId, isAuthor, isReader } from "@/lib/auth";
 import { listEntries } from "@/lib/entries";
 import { seenMap, repliesFor } from "@/lib/marks";
+import { markViews } from "@/lib/entryViews";
 import { getSettings, sectionOpen } from "@/lib/settings";
 import { LetterWall } from "@/components/letters/LetterWall";
 import { DoodleDivider } from "@/components/journal/DoodleDivider";
@@ -24,9 +25,12 @@ export default async function LettersPage() {
   const [reader, author, settings] = [await isReader(), await isAuthor(), getSettings()];
   if (!reader && !sectionOpen(settings, "letters")) return <GuestLock section={t("nav.tab.letters")} />;
 
-  // 访客只看标了「公开」的信；她寄回来的评论只属于她，访客看不到
+  // 访客只看标了「公开」的信；两人的评论和印章互相可见，访客看不到
   const letters = listEntries({ type: "letter", guest: !reader });
-  const seens = seenMap(letters.map((l) => l.id));
+  // 已查看：登录的人打开信箱就记一笔（对方在写作台列表能看到）
+  const viewer = reader ? await currentUserId() : null;
+  if (viewer) markViews(letters.map((l) => l.id), viewer);
+  const seens = seenMap(letters.map((l) => l.id), viewer);
 
   return (
     <div className="py-10">
@@ -61,8 +65,8 @@ export default async function LettersPage() {
             entryDate: entry_date,
             mood: null,
             index: 0,
-            seenAt: reader ? (seens.get(id) ?? null) : null,
-            replies: reader ? repliesFor(id) : [],
+            seen: reader ? (seens.get(id) ?? null) : null,
+            replies: reader ? repliesFor(id, viewer) : [],
             reader,
           }))}
         />

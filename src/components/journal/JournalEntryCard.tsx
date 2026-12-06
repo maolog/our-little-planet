@@ -15,6 +15,7 @@ import { BoardZoom } from "./BoardZoom";
 import { JournalMediaGrid } from "./JournalMediaGrid";
 import { SeenStamp } from "@/components/marks/SeenStamp";
 import { CommentBox } from "@/components/marks/CommentBox";
+import type { SeenState } from "@/lib/marks";
 import { useT } from "@/i18n/LocaleProvider";
 
 /** 手账页卡片：一页手账（日记 / 照片堆 / 语录便利贴） */
@@ -22,14 +23,14 @@ export function JournalEntryCard({
   entry,
   author = false,
   compact = false,
-  seenAt = null,
+  seen = null,
   reader = false,
 }: {
   entry: EntryWithMedia;
   author?: boolean;
   compact?: boolean;
-  /** 她的已阅印章日期（ISO）；null = 还没盖 */
-  seenAt?: string | null;
+  /** 两人的已阅印章（我盖的 + 对方盖的）；null = 都还没盖 */
+  seen?: SeenState | null;
   /** 她本人（输密码进来的读者）：能看到盖章和评论框；访客看公开页时没有 */
   reader?: boolean;
 }) {
@@ -122,7 +123,7 @@ export function JournalEntryCard({
 
       {!compact && (
         <footer className="mt-6 flex justify-end">
-          {reader && <SeenStamp entryId={entry.id} seenAt={seenAt} />}
+          {reader && <SeenStamp entryId={entry.id} seen={seen} />}
         </footer>
       )}
       {reader && !compact && entry.type === "journal" && (

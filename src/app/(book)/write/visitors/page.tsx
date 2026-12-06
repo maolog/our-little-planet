@@ -3,7 +3,7 @@ import Link from "next/link";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { ArrowLeft, GlobeHemisphereWest, MapPin, Phone, Robot } from "@phosphor-icons/react/dist/ssr";
-import { isAuthor, isReader } from "@/lib/auth";
+import { isAdmin, isReader } from "@/lib/auth";
 import { recordGuestVisitFor, ensureGeo, geoFromCache, visitorStats } from "@/lib/visitors";
 import { PenGate } from "@/components/write/PenGate";
 import { DoodleDivider } from "@/components/journal/DoodleDivider";
@@ -44,9 +44,8 @@ function pathLabel(t: T, p: string): string {
  *  她（和作者）带着登录 cookie，不会出现在这里 */
 export default async function VisitorsPage() {
   await recordGuestVisitFor("/write/visitors");
-  // 只有作者能看访客记录。她（读者会话）误入这里时直接回写作台——
-  // PenGate 收的是读者密码，她输对了 reload 后仍非 author，会卡死循环
-  if (!(await isAuthor())) {
+  // 访客记录是管理员专属。成员误入这里时直接回写作台（避免非管理员卡 PenGate 循环）
+  if (!(await isAdmin())) {
     if (await isReader()) redirect("/write");
     return <PenGate />;
   }

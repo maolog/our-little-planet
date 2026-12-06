@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** 单个彩蛋：独立于手账总锁——只凭「揭晓日期 + 彩蛋密码」就能打开，
- *  链接发给她后不需要再输本子的读者密码 */
+ *  链接发给她后不需要登录 */
 export default async function EggPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await recordGuestVisitFor(`/someday/${id}`);

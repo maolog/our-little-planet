@@ -14,6 +14,7 @@ import { ChunkReloadGuard } from "@/components/ChunkReloadGuard";
 import { PwaRegister } from "@/components/PwaRegister";
 import { DemoBadge } from "@/components/DemoBadge";
 import { DEMO_RESET_MINUTES, IS_DEMO } from "@/lib/demo";
+import { seedLoginLines } from "@/lib/seedAccounts";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,7 @@ const THEME_INIT = `try{var t=localStorage.getItem("journal-theme");if(t==="dark
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // 首帧 lang 跟随 cookie（客户端切换语言后由 LocaleProvider 更新）
   const locale = await getLocale();
+  const seedLogins = seedLoginLines();
   return (
     <html lang={LOCALE_HTML_LANG[locale]} className="h-full antialiased">
       <head>
@@ -66,11 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ChunkReloadGuard />
         <PwaRegister />
         {IS_DEMO && (
-          <DemoBadge
-            resetMinutes={DEMO_RESET_MINUTES}
-            readerPassword={process.env.READER_PASSWORD ?? "0520"}
-            authorPassword={process.env.AUTHOR_PASSWORD ?? "write-for-her"}
-          />
+          <DemoBadge resetMinutes={DEMO_RESET_MINUTES} adminLogin={seedLogins.admin} memberLogin={seedLogins.member} />
         )}
         <LocaleProvider>
           <ToastProvider>{children}</ToastProvider>

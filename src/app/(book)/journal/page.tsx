@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { isAuthor, isReader } from "@/lib/auth";
+import { currentUserId, isAuthor, isReader } from "@/lib/auth";
 import { listEntries } from "@/lib/entries";
 import { seenMap } from "@/lib/marks";
+import { markViews } from "@/lib/entryViews";
 import { getSettings, sectionOpen } from "@/lib/settings";
 import { JournalBook } from "@/components/journal/JournalBook";
 import { DoodleDivider } from "@/components/journal/DoodleDivider";
@@ -40,6 +41,9 @@ export default async function JournalPage({
   // ?date=YYYY-MM-DD：从首页「回到那几天」直达某一天
   const rawDate = typeof sp.date === "string" ? sp.date : "";
   const initialDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : undefined;
+  // 已查看：登录的人翻到手账本就记一笔，对方在写作台列表能看到「TA 已查看」
+  const viewer = reader ? await currentUserId() : null;
+  if (viewer) markViews(entries.map((e) => e.id), viewer);
 
   return (
     <div className="py-10">
@@ -72,7 +76,7 @@ export default async function JournalPage({
           author={author}
           reader={reader}
           initialDate={initialDate}
-          seens={Object.fromEntries(seenMap(entries.map((e) => e.id)))}
+          seens={Object.fromEntries(seenMap(entries.map((e) => e.id), viewer))}
         />
       )}
     </div>

@@ -52,16 +52,13 @@ export function TopNav({
   author,
   reader = false,
   sections,
-  sheMenus,
 }: {
   title: string;
   author: boolean;
-  /** 她本人（读者或作者）＝看得到全部栏目（作者不传 sheMenus，不受限） */
+  /** 任一成员登录（两人对等）＝看得到全部栏目 */
   reader?: boolean;
-  /** 各栏目对访客是否公开（读者登录后忽略） */
+  /** 各栏目对访客是否公开（登录后忽略） */
   sections?: Partial<Record<SectionKey, boolean>>;
-  /** 她登录后被授权的菜单项（settings.sheMenuKeys）；传了就按它滤栏目和「记一笔」 */
-  sheMenus?: readonly string[];
 }) {
   const pathname = usePathname();
   const t = useT();
@@ -93,11 +90,9 @@ export function TopNav({
     clearTimer.current = setTimeout(() => setRain(null), 4500);
   }
 
-  // 访客只看公开栏目；她按 sheMenuKeys 滤（作者不传＝全看）
-  const visibleTabs = reader
-    ? TABS.filter((t) => !sheMenus || sheMenus.includes(t.section))
-    : TABS.filter((t) => sections?.[t.section] === true);
-  const showCta = author || (reader && (!sheMenus || sheMenus.includes("write")));
+  // 访客只看公开栏目；登录的两人对等，全看（权限不再按 settings 过滤）
+  const visibleTabs = reader ? TABS : TABS.filter((t) => sections?.[t.section] === true);
+  const showCta = author || reader;
   /** 页签集合的稳定签名：集合不变时字符串不变，测量 effect 不用每次渲染都重量 */
   const tabKey = visibleTabs.map((tb) => tb.href).join(",");
 

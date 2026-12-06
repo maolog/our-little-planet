@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Image as ImageIcon, PaperPlaneTilt, Smiley, X } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
+import { actorName } from "@/lib/reader";
 import { useT } from "@/i18n/LocaleProvider";
 
 export type MarkMedia = { id: string; url: string; thumbUrl: string | null; width: number | null; height: number | null };
-export type ReplyItem = { body: string; createdAt: string; media: MarkMedia[] };
+/** 一条评论：actor = 谁留的（'author'=他 / 'reader'=她），mine = 是不是当前登录人留的（服务端算好） */
+export type ReplyItem = { body: string; createdAt: string; media: MarkMedia[]; actor?: string; mine?: boolean };
 
 const MAX_BODY = 300;
 const MAX_IMAGES = 3;
@@ -28,9 +30,9 @@ function fmt(iso: string): string {
   return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
 }
 
-/** 她的评论框：文字 + emoji 表情 + 图片（最多三张）。
+/** 两人的评论框：文字 + emoji 表情 + 图片（最多三张），谁留的标谁。
  *  initial 不传时进页面再拉一次评论（翻手账翻到哪页拉哪页）；
- *  她自己能翻看自己留过的评论，全文只有他能在 /write 后台看到 */
+ *  各自能翻看自己和对方留过的评论，全文能在 /write 后台看到 */
 export function CommentBox({
   entryId,
   initial,
@@ -145,8 +147,20 @@ export function CommentBox({
     <section aria-label={heading} className={cn("border-t border-dashed border-ink/20 pt-5", compact ? "mt-6" : "mt-10")}>
       {replies.length > 0 && (
         <ul className="mb-5 space-y-3">
-          {replies.map((r, i) => (
-            <li key={i} className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-sm bg-rose-soft px-4 py-2.5">
+          {replies.map((r, i) => {
+            // 我留的靠右玫瑰色，对方留的靠左蓝灰色并标出是谁
+            const mine = r.mine === true;
+            return (
+            <li
+              key={i}
+              className={cn(
+                "w-fit max-w-[85%] rounded-2xl px-4 py-2.5",
+                mine ? "ml-auto rounded-br-sm bg-rose-soft" : "mr-auto rounded-bl-sm bg-mist/40"
+              )}
+            >
+              {!mine && r.actor && (
+                <p className="mb-1 font-round text-[10px] font-bold tracking-widest text-ink-soft">{actorName(r.actor)}</p>
+              )}
               {r.body && <p className="whitespace-pre-wrap break-words text-[0.95rem] leading-relaxed">{r.body}</p>}
               {r.media.length > 0 && (
                 <div className={cn("mt-1.5 flex flex-wrap gap-1.5", r.body && "mt-2")}>
@@ -158,9 +172,17 @@ export function CommentBox({
                   ))}
                 </div>
               )}
-              <p className="mt-1 text-right font-round text-[10px] tracking-widest text-rose-deep/60">{fmt(r.createdAt)}</p>
+              <p
+                className={cn(
+                  "mt-1 text-right font-round text-[10px] tracking-widest",
+                  mine ? "text-rose-deep/60" : "text-ink-soft/70"
+                )}
+              >
+                {fmt(r.createdAt)}
+              </p>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       <p className="font-script text-2xl text-rose-deep">{heading}</p>

@@ -5,6 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { CalendarBlank, CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import type { EntryWithMedia } from "@/lib/entries";
+import type { SeenState } from "@/lib/marks";
 import { JournalEntryCard } from "./JournalEntryCard";
 import { useT } from "@/i18n/LocaleProvider";
 
@@ -23,7 +24,7 @@ function monthParts(m: string): { y: string; mo: number } {
 /** 手账本：像翻纸质书一样一页一页看（手账页 + 自由拼贴页），
  *  月份贴纸跳转 + 日历直选某天；←→ 键、按钮、左右滑动都能翻；
  *  带 ?date= 进来时先翻到那一天（首页「回到那几天」用） */
-export function JournalBook({ entries, author, reader = false, initialDate, seens }: { entries: EntryWithMedia[]; author: boolean; reader?: boolean; initialDate?: string; seens?: Record<string, string> }) {
+export function JournalBook({ entries, author, reader = false, initialDate, seens }: { entries: EntryWithMedia[]; author: boolean; reader?: boolean; initialDate?: string; seens?: Record<string, SeenState> }) {
   const t = useT();
   const reduce = useReducedMotion();
   const [idx, setIdx] = useState(0); // 0 = 最新一页，往后翻是更早的
@@ -149,7 +150,7 @@ export function JournalBook({ entries, author, reader = false, initialDate, seen
               if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
             }}
           >
-            <JournalEntryCard entry={entry} author={author} reader={reader} seenAt={seens?.[entry.id] ?? null} />
+            <JournalEntryCard entry={entry} author={author} reader={reader} seen={seens?.[entry.id] ?? null} />
           </motion.div>
         </AnimatePresence>
 

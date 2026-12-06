@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { isAuthor } from "@/lib/auth";
+import { isAdmin } from "@/lib/auth";
 import { createEgg, listEggs, doodleCounts } from "@/lib/eggs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  if (!(await isAuthor())) {
-    return NextResponse.json({ error: "先输入作者口令" }, { status: 401 });
+  // 彩蛋管理是管理员专属（两人内容对等，但彩蛋/设置/访客只归他管）
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: "只有管理员能管彩蛋" }, { status: 401 });
   }
   return NextResponse.json({
     eggs: listEggs().map((e) => {
@@ -20,8 +21,8 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  if (!(await isAuthor())) {
-    return NextResponse.json({ error: "先输入作者口令" }, { status: 401 });
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: "只有管理员能管彩蛋" }, { status: 401 });
   }
   const body = await req.json().catch(() => null);
   if (!body) return NextResponse.json({ error: "内容格式不对" }, { status: 400 });

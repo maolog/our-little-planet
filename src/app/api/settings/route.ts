@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAuthor } from "@/lib/auth";
+import { isAdmin } from "@/lib/auth";
 import { MENU_KEYS, PUBLISHABLE_TYPES } from "@/lib/permissionKeys";
 import { saveSettings, type SiteSettings } from "@/lib/settings";
 
@@ -7,8 +7,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function PUT(req: Request) {
-  if (!(await isAuthor())) {
-    return NextResponse.json({ error: "先输入作者口令" }, { status: 401 });
+  // 站点设置是管理员专属
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: "只有管理员能改设置" }, { status: 401 });
   }
   const body = (await req.json().catch(() => null)) as Partial<SiteSettings> | null;
   if (!body) return NextResponse.json({ error: "内容格式不对" }, { status: 400 });

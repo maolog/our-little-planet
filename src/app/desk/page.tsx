@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
-import { isAuthor, isReader } from "@/lib/auth";
-import { canSheEnterWriteDesk } from "@/lib/permissions";
+import { isReader } from "@/lib/auth";
 import { DeskForm } from "@/components/desk/DeskForm";
 import { Sticker } from "@/components/journal/Sticker";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -11,15 +10,11 @@ import { IS_DEMO } from "@/lib/demo";
 import { getLocale } from "@/i18n/server";
 import { translate } from "@/i18n";
 
-/** 隐蔽写作入口：先选「他/她」再各输各的密码（区别于 /lock 单框双密码）。
- *  已登录的直接按权限落座：他去写作台；她有写作台任一入口（write/list/marks）
- *  也去写作台，否则回首页——与 /api/desk 算 next 的规则一致 */
+/** 隐蔽写作入口：用户名 + 密码一步登录（两人对等，谁登都能进写作台）。
+ *  已登录的直接落座 /write——与 /api/desk 算 next 的规则一致 */
 export default async function DeskPage() {
   await recordGuestVisitFor("/desk");
-  if (await isReader()) {
-    const toWrite = (await isAuthor()) || canSheEnterWriteDesk();
-    redirect(toWrite ? "/write" : "/");
-  }
+  if (await isReader()) redirect("/write");
 
   return (
     <main className="relative flex min-h-dvh flex-col items-center justify-center px-4 py-16">
@@ -34,16 +29,7 @@ export default async function DeskPage() {
         <PaletteToggle className="rounded-full bg-paper/60 backdrop-blur" />
         <ThemeToggle className="bg-paper/60 backdrop-blur" />
       </div>
-      <DeskForm
-        demoHint={
-          IS_DEMO
-            ? translate(await getLocale(), "desk.demoHint", {
-                he: process.env.AUTHOR_PASSWORD ?? "write-for-her",
-                she: process.env.READER_PASSWORD ?? "0520",
-              })
-            : undefined
-        }
-      />
+      <DeskForm demoHint={IS_DEMO ? translate(await getLocale(), "desk.demoHint") : undefined} />
     </main>
   );
 }

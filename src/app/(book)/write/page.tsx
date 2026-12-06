@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { isAuthor, isReader } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { currentUserId, isAdmin, isReader } from "@/lib/auth";
+import { viewsFor } from "@/lib/entryViews";
 import { recordGuestVisitFor } from "@/lib/visitors";
 import { listEntries, listAlbum } from "@/lib/entries";
-import { getSettings } from "@/lib/settings";
-import { shePublishTypes } from "@/lib/permissions";
 import { listEggs, doodleCounts } from "@/lib/eggs";
 import { listMilestones } from "@/lib/milestones";
 import { listScreenings } from "@/lib/screenings";
@@ -19,28 +19,21 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function WritePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   await recordGuestVisitFor("/write");
-  // 写作台两人都能进：他（作者口令）和她（读者密码）。完全没解锁才拦在 PenGate 外
+  // 写作台两人都能进（登录即拿到写作会话）。完全没登录才拦在 PenGate 外
   if (!(await isReader())) {
-    return (
-      <PenGate
-        demoHint={
-          IS_DEMO
-            ? tWith(await getLocale(), "write.demoHint", { password: process.env.AUTHOR_PASSWORD ?? "write-for-her" })
-            : undefined
-        }
-      />
-    );
+    return <PenGate demoHint={IS_DEMO ? tWith(await getLocale(), "write.demoHint") : undefined} />;
   }
-  // 「本子信息」等管理区只有他能进；settings / 彩蛋（含口令）不进她的 RSC payload
-  const canManage = await isAuthor();
+  // 管理区（彩蛋含口令）只有管理员进，不进成员的 RSC payload；设置已独立到 /write/settings
+  const canManage = await isAdmin();
   // searchParams 在服务端读好传进去（客户端不再 useSearchParams，水合更稳）
   const sp = await searchParams;
+  // 旧链接 ?tab=settings：设置已独立成页，直接带过去
+  if (sp.tab === "settings") redirect(canManage ? "/write/settings" : "/write");
   const FILTER_KEYS = ["all", "journal", "photo", "quote", "letter", "milestone", "screening", "egg"];
   const initialFilter = typeof sp.filter === "string" && FILTER_KEYS.includes(sp.filter) ? sp.filter : undefined;
-  const [entries, settings, eggs, milestones, screenings, album] = [
-    // 口径与 GET /api/entries 一致：他全看，她只多看自己创建的未公开条目
-    listEntries({ includeDrafts: canManage ? true : "own" }),
-    getSettings(),
+  const [entries, eggs, milestones, screenings, album] = [
+    // 口径与 GET /api/entries 一致：两人对等，未公开的条目互相都能看能编辑
+    listEntries({ includeDrafts: true }),
     listEggs(),
     listMilestones(),
     // 排片两人都能发：未首映的也要进列表（否则自己发的片在列表里看不见）
@@ -49,8 +42,13 @@ export default async function WritePage({ searchParams }: { searchParams: Promis
     // 还没保存的草稿都在这里管理），读者看得到的墙上则永远不出现
     listAlbum({ includeOrphans: true }),
   ];
+  // 已查看回执：对方（另一个人）翻过哪些页，列表里标「TA 已查看」
+  const viewer = await currentUserId();
+  const views = viewsFor(entries.map((e) => e.id));
   return (
     <WriteDashboard
+      viewer={viewer}
+      views={views}
       initialType={typeof sp.type === "string" ? sp.type : undefined}
       initialTab={typeof sp.tab === "string" ? sp.tab : undefined}
       editId={typeof sp.edit === "string" ? sp.edit : undefined}
@@ -58,9 +56,7 @@ export default async function WritePage({ searchParams }: { searchParams: Promis
       initialFilter={initialFilter}
       initialEntries={entries}
       canManage={canManage}
-      settings={canManage ? settings : undefined}
-      // 她能发什么由 settings 算好传入（只传类型名，settings 本体不进她的 RSC payload）；他不传＝不限
-      publishTypes={canManage ? undefined : Array.from(shePublishTypes(settings))}
+      // 两人对等：发布类型不限（不传＝不限）；彩蛋（含口令）只进管理员的 RSC payload
       initialEggs={
         canManage
           ? eggs.map((e) => {

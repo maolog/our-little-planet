@@ -135,11 +135,13 @@ export const zhTW: Record<keyof MediaMessages, string> = {
   "quote.first": "貼一張便利貼",
 
   // —— 已閱印章 / 評論框 ——
-  "stamp.seen": "她看過啦",
-  "stamp.seenAria": "她看過啦，{date}",
+  "stamp.seen": "看過啦",
+  "stamp.seenAria": "看過啦，{date}",
+  "stamp.seenBy": "{name}已閱",
+  "stamp.seenByAria": "{name}已閱，{date}",
   "stamp.busy": "蓋章中…",
   "stamp.hint": "看過就蓋個章",
-  "comment.heading": "回他幾句話",
+  "comment.heading": "留幾句話",
   "comment.ph": "讀完這頁，想說點什麼呢",
   "comment.imgOnly": "只能傳圖片哦",
   "comment.imgFail": "這張圖沒傳上，再試一次？",

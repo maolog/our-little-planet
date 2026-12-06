@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { isAuthor, isReader } from "@/lib/auth";
+import { currentUserId, isAuthor, isReader } from "@/lib/auth";
 import { getSettings, sectionOpen } from "@/lib/settings";
 import { listScreenings } from "@/lib/screenings";
+import { seenMap } from "@/lib/marks";
+import { markViews } from "@/lib/entryViews";
 import { ScreeningWall } from "@/components/screenings/ScreeningWall";
 import { DoodleDivider } from "@/components/journal/DoodleDivider";
 import { Sticker } from "@/components/journal/Sticker";
@@ -24,6 +26,10 @@ export default async function ScreeningsPage() {
   if (!reader && !sectionOpen(settings, "screenings")) return <GuestLock section={t("meta.screenings")} />;
 
   const screenings = listScreenings({ includeUnpublished: author, guest: !reader });
+  // 已查看 + 已阅印章：登录的人翻到放映室就记一笔，双方的章互相可见
+  const viewer = reader ? await currentUserId() : null;
+  if (viewer) markViews(screenings.map((s) => s.id), viewer);
+  const seens = Object.fromEntries(seenMap(screenings.map((s) => s.id), viewer));
 
   return (
     <div className="py-10">
@@ -47,7 +53,7 @@ export default async function ScreeningsPage() {
           </p>
         </div>
       ) : (
-        <ScreeningWall screenings={screenings} author={author} reader={reader} />
+        <ScreeningWall screenings={screenings} author={author} reader={reader} seens={seens} />
       )}
     </div>
   );

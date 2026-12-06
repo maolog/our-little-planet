@@ -7,7 +7,7 @@
 
 **Next.js 16 · React 19 · SQLite · 自托管 · 手机优先**
 
-> 本仓库 fork 自 [zhangzhiwei0905/our-little-planet](https://github.com/zhangzhiwei0905/our-little-planet)，并在其基础上做了修改（新增隐蔽写作入口 `/desk` 双身份登录、她的可见/可发范围设置项、她也能发布内容等）。
+> 本仓库 fork 自 [zhangzhiwei0905/our-little-planet](https://github.com/zhangzhiwei0905/our-little-planet)，并在其基础上做了修改（改为双账号登录：用户名 + 密码，两人除彩蛋 / 设置 / 访客记录外权限完全对等；新增隐蔽写作入口 `/desk`、独立设置页 `/write/settings` 等）。
 
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-社区友链-FFB003?style=flat-square)](https://linux.do)
 
@@ -30,7 +30,7 @@
   - [后台：她留下的每一道痕迹](#4-后台她留下的每一道痕迹)
   - [彩蛋：到日子、对上密码才打得开的惊喜](#5-彩蛋到日子对上密码才打得开的惊喜)
   - [快捷指令速记：`/api/quick`](#6-快捷指令速记apiquick)
-  - [两把钥匙：`/desk` 隐蔽写作入口与她的权限](#7-两把钥匙desk-隐蔽写作入口与她的权限)
+  - [双账号：`/lock` 与 `/desk` 登录与权限](#7-双账号lock-与-desk-登录与权限)
 - [其他栏目](#其他栏目)
 - [快速开始](#快速开始)
 - [环境变量](#环境变量)
@@ -87,7 +87,7 @@
 
 ### 3. 她的回应：「看过啦」印章 + 回信
 
-本子不是单向的。她用密码进来以后：
+本子不是单向的。她登录进来以后：
 
 - 每一页手账、每一封信、每一场放映的末尾，都有一枚淡淡的虚线章「看过就盖个章」——她点一下，「啪」地盖实成 **「她看过啦 · 日期」** 的红墨印章，每页一枚，盖过就一直在；
 - 页脚有一个回话框：**文字 + 表情 + 图片**（GIF 表情包保持会动），像回信一样「寄回去」。回话会一直留在那一页下面。
@@ -97,10 +97,10 @@
 
 ### 4. 后台：她留下的每一道痕迹
 
-写作台（`/write`，两人凭各自的密码都能进，分区见第 7 节）里有两本「账」：
+写作台（`/write`，两人凭各自的账号都能进，分区见第 7 节）里有两本「账」：
 
 - **她的痕迹**（`/write/marks`）：她寄回来的每一句话（连同配图、来自哪一页）、她盖过的每一枚章，按时间排好。
-- **访客记录**（`/write/visitors`）：没登录的人翻开过哪些页——大致城市、运营商、设备、翻页轨迹；爬虫自动识别、另行标记。她和你登录后的浏览不会被记录。**仅作者可见**。
+- **访客记录**（`/write/visitors`）：没登录的人翻开过哪些页——大致城市、运营商、设备、翻页轨迹；爬虫自动识别、另行标记。她和你登录后的浏览不会被记录。**仅管理员可见**。
 
 <table>
   <tr>
@@ -115,7 +115,7 @@
 
 ### 5. 彩蛋：到日子、对上密码才打得开的惊喜
 
-在 `/write` → 彩蛋 里可以埋任意多个，每个彩蛋都有：
+在 `/write` → 彩蛋 里可以埋任意多个（彩蛋管理仅管理员可见），每个彩蛋都有：
 
 1. **揭晓日期**：那天之前，彩蛋在列表和详情页都完全不存在（接口层面封印，不是视觉遮罩）；
 2. **单独的密码**：到了日子她还得输入一串只有你们知道的字；
@@ -148,7 +148,7 @@
 
 ### 6. 快捷指令速记：`/api/quick`
 
-在微信里看到她说了句好玩的、或者此刻特别想记一笔，不用打开后台——用 iPhone 快捷指令直接投进本子。鉴权用独立令牌（`Authorization: Bearer <SHORTCUT_TOKEN>`），泄露了换掉环境变量即可作废，不影响作者口令。
+在微信里看到她说了句好玩的、或者此刻特别想记一笔，不用打开后台——用 iPhone 快捷指令直接投进本子。鉴权用独立令牌（`Authorization: Bearer <SHORTCUT_TOKEN>`），泄露了换掉环境变量即可作废，不影响登录密码。
 
 | 想做的事 | 请求 |
 |---|---|
@@ -189,23 +189,18 @@ curl -X POST https://你的域名/api/quick \
 - [快捷指令：大视频直传](docs/iphone-shortcuts-bigvideo.md)
 - [快捷指令：上传失败排查](docs/iphone-shortcuts-debug.md)
 
-### 7. 两把钥匙：`/desk` 隐蔽写作入口与她的权限
+### 7. 双账号：`/lock` 与 `/desk` 登录与权限
 
-写作台有两个门，验法不一样：
+两个人各有一个账号（用户名 + 密码），除三处管理员专属外**权限完全对等**：
 
-- **`/lock`（日记本锁扣）**：一个密码框，读者密码或作者口令都收——谁输对谁进，她用读者密码解开本子。
-- **`/desk`（隐蔽写作入口）**：先选「我是他 / 我是她」，选错身份连密码框都不给看。他输作者口令拿作者笔（限时会话，可勾「这台设备是我自己的」30 天免输），她输读者密码；登录后落点由服务端按权限算好——他永远进写作台，她只有被授予写作台入口（写作 / 本子里的一切 / 她的痕迹任一）才去 `/write`，否则回首页。限流与 `/lock`、`/api/pen` 共用一套失败计数。
+- **`/lock`（日记本锁扣）**：正门。用户名 + 密码登录，谁登谁进——登录后翻开本子、盖章、回话，导航按「访客模式」的栏目开关显示（登录了就全开）。
+- **`/desk`（隐蔽写作入口，不在导航里）**：同一个账号体系的侧门，用户名 + 密码一步登录，直接落座写作台 `/write`（已登录的人访问它也会被带到 `/write`）。登录时勾「这台设备是我自己的」则 30 天免输，否则写会话按 `AUTHOR_SESSION_HOURS`（默认 6 小时）过期。限流与 `/lock`、`/api/pen` 共用一套失败计数。
 
-**她也能发布**：写作权限放开到读者密码，她进 `/write` 就能写手账、传照片、贴语录、写信、发大事记和放映，每条内容记下 `created_by`（author | reader）区分是谁发的。**作者专属对她隐藏**：本子信息、彩蛋（含口令）、访客记录、放映排片管理不进她的页面与接口——这些只有他（作者口令）能碰。
+**两个人都能**：写手账、传照片、贴语录、写信、发大事记和放映，编辑 / 删除本子里的任意内容，盖「看过啦」章、写回话、在彩蛋照片上手绘留言；每条内容记下 `created_by`（author | reader）区分是谁发的。写作台列表里对方翻过的页会标「TA 已查看」。
 
-**她的范围是设置项**（`settings.shePublishTypes` / `sheMenuKeys`，默认全开）：
+**只有管理员（`users.role = admin`）能碰**：`/write/settings` 本子设置、彩蛋管理（含口令）、访客记录——页面和接口都走 `isAdmin` 校验，成员访问会被引导回 `/write`；写作台里的管理区入口（本子信息 / 访客记录 / 彩蛋 / 排片）也只对管理员露出。
 
-| 设置 | 作用 | 默认 |
-|---|---|---|
-| `shePublishTypes` | 她能发表的内容类型（`journal,photo,quote,letter,milestone,screening`；彩蛋永远只有他能发） | 全部 |
-| `sheMenuKeys` | 她登录后可见的菜单（导航栏目 + 写作台入口 `write,list,marks`）；`/desk` 登录后的落点按它算 | 全部 |
-
-判定统一收在 `src/lib/permissions.ts`（`canShePublish` / `canSheSee`）。这两个键存在 `settings` 表里（改数据库或用作者会话 `PUT /api/settings`），运行时读取，改完不用重新构建；老库里没存过这两个键时按默认全开，跟她原本的权限一致。
+**账号从哪来**：首次启动时由 `src/lib/seedAccounts.ts` 播种两个账号（Marshall = 管理员、Evelyn = 成员，首登强制改密），之后在 `/account` 改密码，角色存在 `users` 表里。发布 / 可见性等判定统一收在 `src/lib/permissions.ts`——对等后两人一视同仁，只有彩蛋（`egg`）类型仍拦在 `canShePublish` 之外（管理员专属）。
 
 ---
 
@@ -247,7 +242,7 @@ npm run seed                 # 填一本示例手账（之后在 /write 里删�
 npm run dev                  # 打开 http://localhost:3000
 ```
 
-用 `.env.example` 里的默认值时，读者密码是 `0520`，作者口令是 `write-for-her`。两个入口：`/lock` 一个框收两种密码，`/desk` 先选「他 / 她」身份再各输各的（见第 7 节）。
+种子账号两个（首登强制改密，之后在 `/account` 里改）：管理员 `Marshall / 1121`、成员 `Evelyn / 0428`。两个入口：`/lock` 正门、`/desk` 隐蔽侧门，都是用户名 + 密码（见第 7 节）。
 
 ## 环境变量
 
@@ -256,10 +251,9 @@ npm run dev                  # 打开 http://localhost:3000
 | 变量 | 用途 | 默认 |
 |---|---|---|
 | `AUTH_SECRET` | 签名密钥，`openssl rand -hex 32` 生成一次，别换 | 无（必须设置） |
-| `READER_PASSWORD` | 解锁手账的密码，给她用的（她也凭它进写作台发表），建议用纪念日数字 | `0520` |
-| `AUTHOR_PASSWORD` | 作者口令，你自己记内容用，别告诉她（`/desk` 选「他」时输入） | `write-for-her` |
-| `AUTHOR_SESSION_HOURS` | 作者会话几小时后过期（登录时勾「这台设备是我自己的」则 30 天） | `6` |
+| `AUTHOR_SESSION_HOURS` | 写会话几小时后过期（登录时勾「这台设备是我自己的」则 30 天） | `6` |
 | `NEXT_PUBLIC_READER_NAME` | 界面上对她的称呼：「仅她可见」「她的专属入口」……换成她的昵称 | `她` |
+| `NEXT_PUBLIC_WRITER_NAME` | 界面上对写手账那位的称呼（痕迹、回话里的署名） | `他` |
 | `SITE_NAMES` | 首页封面上的两个人（署名），如「Marshall ♥ Evelyn」；后台「本子信息」保存过的以后台为准 | `Marshall ♥ Evelyn` |
 | `START_DATE` | 两个人在一起的纪念日 `YYYY-MM-DD`（首页「day N」从这天算起）；后台保存过的以后台为准 | `2024-04-28` |
 | `SHORTCUT_TOKEN` | 快捷指令速记通道的令牌，`openssl rand -hex 24` 生成；不设置则通道关闭 | 无（可选） |
@@ -268,13 +262,15 @@ npm run dev                  # 打开 http://localhost:3000
 | `DEMO_RESET_MINUTES` | 演示站多少分钟自动重置一次 | `5` |
 | `OSS_BUCKET` / `OSS_ENDPOINT` / `OSS_ACCESS_KEY_ID` / `OSS_ACCESS_KEY_SECRET` | 阿里云 OSS，四项都填才启用（见下） | 无（可选） |
 
-改了 `AUTH_SECRET` 或 `NEXT_PUBLIC_READER_NAME` 需要重新 `npm run build`。
+登录账号不走环境变量：两个账号由 `src/lib/seedAccounts.ts` 播种进数据库，首登强制改密，之后在 `/account` 改。
+
+改了 `AUTH_SECRET` 或 `NEXT_PUBLIC_READER_NAME` / `NEXT_PUBLIC_WRITER_NAME` 需要重新 `npm run build`。
 
 ## 日常怎么用
 
-- **记内容**：打开 `/desk`（隐蔽入口，先选身份）或 `/write`（密码框），他输作者口令、她输读者密码，谁进谁写。「写一页」里有六张类型卡：手账页（还能切成自由画板）、存照片、存语录、写信、大事记、彩蛋（彩蛋仅他能发）。各栏目页头的虚线小按钮（仅作者可见）直达对应表单，比如 `/write?type=quote`。
-- **本子里的一切**：全部内容的统一管理，按类筛选、带缩略图，随手编辑、删除、切换公开 / 仅她可见（彩蛋行还能复制链接，仅他可见）。
-- **本子信息**：改本子名字、封面上的两个人、在一起的纪念日（首页天数从这天算）、访客模式的栏目开关、大事记的背景音乐和歌词——仅他可见。
+- **记内容**：打开 `/lock`、`/desk`（隐蔽入口）或 `/write`，用户名 + 密码登录，谁登谁写。「写一页」里有六张类型卡：手账页（还能切成自由画板）、存照片、存语录、写信、大事记、彩蛋（彩蛋仅管理员能建）。各栏目页头的虚线小按钮（登录后可见）直达对应表单，比如 `/write?type=quote`。
+- **本子里的一切**：全部内容的统一管理，按类筛选、带缩略图，随手编辑、删除、切换公开 / 仅她可见（彩蛋行还能复制链接，仅管理员可见）。
+- **本子信息**：改本子名字、封面上的两个人、在一起的纪念日（首页天数从这天算）、访客模式的栏目开关、大事记的背景音乐和歌词——`/write/settings`，仅管理员可见。
 - **上传**：手机相册直接多选；拍摄日期自动读取，「存照片」会按各自的拍摄日期自动分页；写手账页时表单日期会自动对齐拍摄日期（手动改过就不覆盖）。
 - **实况怎么才不丢**：iPhone 相册里「存储到文件」只会导出静态图。要留住实况：AirDrop 发到 Mac，或在 Mac「照片」App 里「文件 → 导出 → 导出未修改的原片」，得到同名的一对文件；没有 Mac 就用 iCloud 网页版下载原图，或者直接用快捷指令上传。
 - **视频在电脑上放不了？** 多半是 HEVC 编码。把 iPhone「设置 → 相机 → 格式」改成「兼容性最佳」，拍出来就是通用的 H.264。
@@ -293,9 +289,10 @@ npm run dev                  # 打开 http://localhost:3000
 | `/timeline` | 大事记 |
 | `/screenings` | 放映室 |
 | `/someday/[id]` | 彩蛋（不在导航里，到日子把链接发给她） |
-| `/lock` | 日记本锁扣（读者密码 / 作者口令都能解，访客模式入口） |
-| `/desk` | 隐蔽写作入口：先选「他 / 她」身份再各输各的密码，按身份发会话与落点（不在导航里） |
-| `/write` | 写作台（他凭作者口令、她凭读者密码都能进；本子信息 / 彩蛋 / 访客记录仅他可见）；`/write/marks` 她的痕迹，`/write/visitors` 访客记录，`/write/screenings` 放映室排片 |
+| `/lock` | 日记本锁扣：用户名 + 密码登录（访客模式入口） |
+| `/desk` | 隐蔽写作入口：用户名 + 密码一步登录，直接落座写作台（不在导航里） |
+| `/write` | 写作台（两人登录都能进；本子信息 / 彩蛋 / 访客记录仅管理员）；`/write/marks` 她的痕迹，`/write/settings` 本子设置，`/write/visitors` 访客记录，`/write/screenings` 放映室排片 |
+| `/account` | 改密码（首登强制改密也落在这里） |
 
 ## 部署
 
@@ -305,7 +302,7 @@ npm run dev                  # 打开 http://localhost:3000
 
 ```bash
 git clone <你的仓库> our-little-planet && cd our-little-planet
-cp .env.example .env && vim .env   # 全部配置写在 .env（AUTH_SECRET、两个口令、OSS、TZ……）
+cp .env.example .env && vim .env   # 全部配置写在 .env（AUTH_SECRET、OSS、TZ……；账号密码在库里，不在这里）
 mkdir -p data && sudo chown -R 1000:1000 data   # 容器内以 uid 1000（node 用户）运行，先让 data/ 可写
 docker compose up -d --build       # 构建镜像并启动
 ```
@@ -315,7 +312,7 @@ docker compose up -d --build       # 构建镜像并启动
 - 页面只绑 `127.0.0.1:3000`，外网仍走宿主 Nginx/Caddy 反代 + HTTPS——[`deploy/nginx.conf.example`](deploy/nginx.conf.example) 原样可用，500MB 上传上限等配置不变；
 - **备份还是备份 `data/`**（`journal.db` + `media/`）：它以挂载卷形式进容器，已有的 `data/` 目录放进去就接着用；
 - 日常：升级 `git pull && docker compose up -d --build`，看日志 `docker compose logs -f`，重启 `docker compose restart`；
-- 改 `NEXT_PUBLIC_READER_NAME` / `NEXT_PUBLIC_DEMO_MODE`（构建期内联进页面）要重新 build；其余变量改完 `.env` 后 `docker compose up -d` 即可生效；
+- 改 `NEXT_PUBLIC_READER_NAME` / `NEXT_PUBLIC_WRITER_NAME` / `NEXT_PUBLIC_DEMO_MODE`（构建期内联进页面）要重新 build；其余变量改完 `.env` 后 `docker compose up -d` 即可生效；
 - 示例内容：镜像里不带 `scripts/`，要种子数据就先在本机 `npm run seed` 生成 `data/` 再部署，或直接进 `/write` 自己写。
 
 ### 传统部署（pm2 / systemd）
@@ -368,17 +365,17 @@ pm2 start "npm run start" --name journal       # 或用 systemd
 | `node scripts/gen-thumbs.mjs` | 给已有照片补 WebP 缩略图 |
 | `npm run backfill-fingerprints` | 给已有照片视频补内容指纹（用于「这张传过了」提示） |
 | `npm run migrate-oss` | 本地媒体迁移到 OSS |
-| `node scripts/batch-upload.mjs <文件夹>` | 把一个文件夹的照片 / 视频 / livp 批量传进相册（需 `AUTHOR_PASSWORD`、`BASE`） |
+| `node scripts/batch-upload.mjs <文件夹>` | 把一个文件夹的照片 / 视频 / livp 批量传进相册（需 `PEN_USERNAME`、`PEN_PASSWORD`、`BASE`） |
 
 以上脚本都是幂等的，可以放心重跑。
 
 ## 隐私与安全
 
 - **锁是真实的数据门**：没解锁时，任何页面和媒体接口都不返回内容；彩蛋在揭晓日之前连存在都不会暴露。
-- **口令限流**：读者密码 / 作者口令连续输错 10 次，该来源冷却 10 分钟，挡住暴力试探；输对一次即清零，不会误伤真人。`/lock`、`/desk`、`/api/pen` 共用同一套计数，换门继续试也算同一把。
+- **口令限流**：登录密码连续输错 10 次，该来源冷却 10 分钟，挡住暴力试探；输对一次即清零，不会误伤真人。`/lock`、`/desk`、`/api/pen` 共用同一套计数，换门继续试也算同一把。
 - `robots.txt` 禁止一切爬虫，页面也带 `noindex`。
 - 照片、视频、数据库都在 `data/`（已在 `.gitignore` 里），不会进 git。
-- 作者会话默认 6 小时过期，在别人手机上登录过后台也不会一直挂着。
+- 写会话默认 6 小时过期，在别人手机上登录过后台也不会一直挂着（勾「这台设备是我自己的」则 30 天）。
 - 访客记录只记 IP 层面的信息（城市由公开 GeoIP 接口解析并缓存），拿不到任何账号身份。
 
 ## 技术栈与设计

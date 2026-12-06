@@ -6,15 +6,15 @@ import { useT } from "@/i18n/LocaleProvider";
 
 /** 演示站角标：公开 demo 部署时由根布局渲染（NEXT_PUBLIC_DEMO_MODE=1）。
  *  收起时只是左下角一颗小胶囊，点开告诉你：内容是样例、会定时重置、
- *  解锁密码和作者口令是多少——不然访客进不了门 */
+ *  两个演示账号的用户名密码是多少——不然访客进不了门 */
 export function DemoBadge({
   resetMinutes,
-  readerPassword,
-  authorPassword,
+  adminLogin,
+  memberLogin,
 }: {
   resetMinutes: number;
-  readerPassword: string;
-  authorPassword: string;
+  adminLogin: string;
+  memberLogin: string;
 }) {
   const [open, setOpen] = useState(false);
   const t = useT();
@@ -28,12 +28,12 @@ export function DemoBadge({
           <p className="mt-2 text-ink-soft">{t("demo.body2")}</p>
           <dl className="mt-3 space-y-1.5 rounded-xl bg-butter/40 px-3 py-2.5">
             <div className="flex justify-between gap-2">
-              <dt className="text-ink-soft">{t("demo.pwReader")}</dt>
-              <dd className="font-script text-base font-bold tracking-widest">{readerPassword}</dd>
+              <dt className="text-ink-soft">{t("demo.acctAdmin")}</dt>
+              <dd className="font-script text-base font-bold tracking-widest">{adminLogin}</dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-ink-soft">{t("demo.pwAuthor")}</dt>
-              <dd className="font-script text-base font-bold tracking-widest">{authorPassword}</dd>
+              <dt className="text-ink-soft">{t("demo.acctMember")}</dt>
+              <dd className="font-script text-base font-bold tracking-widest">{memberLogin}</dd>
             </div>
           </dl>
         </div>

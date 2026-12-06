@@ -5,8 +5,8 @@ import { getEgg, listDoodles, saveDoodle, type EggDoodle } from "@/lib/eggs";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 读某张照片上的留言：凭这个彩蛋的解锁身份（作者预览或她输过彩蛋密码），
- *  不要求手账读者密码——彩蛋链接是独立的礼物 */
+/** 读某张照片上的留言：凭这个彩蛋的解锁身份（管理员预览或输过彩蛋密码），
+ *  不要求登录——彩蛋链接是独立的礼物 */
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const egg = getEgg(id);

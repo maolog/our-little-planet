@@ -133,11 +133,13 @@ export const zhCN = {
   "quote.first": "贴一张便利贴",
 
   // —— 已阅印章 / 评论框 ——
-  "stamp.seen": "她看过啦",
-  "stamp.seenAria": "她看过啦，{date}",
+  "stamp.seen": "看过啦",
+  "stamp.seenAria": "看过啦，{date}",
+  "stamp.seenBy": "{name}已阅",
+  "stamp.seenByAria": "{name}已阅，{date}",
   "stamp.busy": "盖章中…",
   "stamp.hint": "看过就盖个章",
-  "comment.heading": "回他几句话",
+  "comment.heading": "留几句话",
   "comment.ph": "读完这页，想说点什么呢",
   "comment.imgOnly": "只能传图片哦",
   "comment.imgFail": "这张图没传上，再试一次？",

@@ -1,44 +1,34 @@
-import { getSettings, type SiteSettings } from "./settings";
 import { MENU_KEYS, PUBLISHABLE_TYPES } from "./permissionKeys";
+import type { SiteSettings } from "./settings";
 
-// 词表拆在 permissionKeys.ts（客户端组件 SettingsForm 也要用同一份）；这里继续对外提供，老 import 路径不断
 export { MENU_KEYS, PUBLISHABLE_TYPES } from "./permissionKeys";
-export type { MenuKey, PublishType } from "./permissionKeys";
 
-/** 把 CSV 字串解析成 Set（去空白、去重、只留已知 key） */
-function parseCsv(csv: string, known: readonly string[]): Set<string> {
-  const out = new Set<string>();
-  for (const raw of csv.split(",")) {
-    const k = raw.trim();
-    if (k && known.includes(k)) out.add(k);
-  }
-  return out;
+/* 权限：两人（他/她）内容与互动完全对等——
+ *  发布、编辑、已查看、印章、回复谁登录谁就能做，不再按 settings 过滤。
+ *  仍留管理员专属的只有：设置页、彩蛋管理、访客记录（走 auth 的 isAdmin）。
+ *  原来的 shePublishTypes / sheMenuKeys 设置字段保留但不再生效（管理页里也撤掉）。 */
+
+/** 可发表的内容类型：对等后两人一样——所有内容类型都能发（彩蛋仍只在管理区建） */
+export function canShePublish(type: string): boolean {
+  return type !== "egg";
 }
 
-/** 她可以发表的内容类型（settings.shePublishTypes 解析结果） */
-export function shePublishTypes(settings?: SiteSettings): Set<string> {
-  return parseCsv((settings ?? getSettings()).shePublishTypes, PUBLISHABLE_TYPES);
+/** 登录后可见的菜单项：对等后全开 */
+export function canSheSee(_key: string): boolean {
+  return true;
 }
 
-/** 她登录后可见的菜单项（settings.sheMenuKeys 解析结果） */
-export function sheMenuKeys(settings?: SiteSettings): Set<string> {
-  return parseCsv((settings ?? getSettings()).sheMenuKeys, MENU_KEYS);
+/** 能进写作台（write/list/marks 任一入口）：对等后都能进 */
+export function canSheEnterWriteDesk(): boolean {
+  return true;
 }
 
-/** 她能不能发某个类型（type需为 entries 的 type 字段值）
- *  自由拼贴页（board）是手账页的另一种写法，不在设置词表里，按「手账页」的权限算 */
-export function canShePublish(type: string, settings?: SiteSettings): boolean {
-  if (type === "egg") return false; // 彩蛋永远只有他能发
-  return shePublishTypes(settings).has(type === "board" ? "journal" : type);
+/** （旧调用方兼容）可发类型集合：即全部可发类型 */
+export function shePublishTypes(_settings?: SiteSettings): Set<string> {
+  return new Set(PUBLISHABLE_TYPES);
 }
 
-/** 她登录后能不能看到某个菜单项 */
-export function canSheSee(key: string, settings?: SiteSettings): boolean {
-  return sheMenuKeys(settings).has(key);
-}
-
-/** 她有没有写作台任一入口（write/list/marks）——desk 页面落座与 /api/desk 的 next
- *  共用这一条规则，别再各自写一遍 */
-export function canSheEnterWriteDesk(settings?: SiteSettings): boolean {
-  return canSheSee("write", settings) || canSheSee("list", settings) || canSheSee("marks", settings);
+/** （旧调用方兼容）可见菜单集合：即全部菜单 */
+export function sheMenuKeys(_settings?: SiteSettings): Set<string> {
+  return new Set(MENU_KEYS);
 }

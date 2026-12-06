@@ -194,7 +194,7 @@ export function MediaDeleteButton({
 }
 
 /** 灯箱里的「快速改描述」：作者在任何看图的地方点铅笔就能改这一张的一句话，
- *  保存走 PATCH /api/media/:id（服务端校验作者口令），存好回调 onSaved 让墙上的卡片同步换字。
+ *  保存走 PATCH /api/media/:id（服务端校验登录态），存好回调 onSaved 让墙上的卡片同步换字。
  *  配色按深色灯箱底走的（text-paper / 半透明按钮），只放在灯箱里用 */
 export function CaptionQuickEdit({
   mediaId,

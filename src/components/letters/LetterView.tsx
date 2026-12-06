@@ -9,6 +9,7 @@ import { EntryText } from "@/components/journal/EntryText";
 import { WashiTape } from "@/components/journal/WashiTape";
 import { SeenStamp } from "@/components/marks/SeenStamp";
 import { CommentBox, type ReplyItem } from "@/components/marks/CommentBox";
+import type { SeenState } from "@/lib/marks";
 import { useT } from "@/i18n/LocaleProvider";
 
 export type LetterData = {
@@ -17,8 +18,8 @@ export type LetterData = {
   body: string;
   entryDate: string;
   mood: string | null;
-  /** 她的已阅印章日期（ISO）；null/缺省 = 还没盖 */
-  seenAt?: string | null;
+  /** 两人的已阅印章（我盖的 + 对方盖的）；null/缺省 = 都还没盖 */
+  seen?: SeenState | null;
   /** 她之前寄回来的话（游客看信时为空，评论只属于她） */
   replies?: ReplyItem[];
   /** 她本人（读者）才显示回话框；访客看公开信时没有 */
@@ -86,7 +87,7 @@ export function LetterView({
             </div>
 
             <footer className="mt-10 flex items-end justify-between gap-4">
-              {letter.reader !== false && <SeenStamp entryId={letter.id} seenAt={letter.seenAt ?? null} />}
+              {letter.reader !== false && <SeenStamp entryId={letter.id} seen={letter.seen ?? null} />}
               <p className="font-script text-3xl text-ink/85">always yours</p>
             </footer>
 

@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
-import { isAuthor } from "@/lib/auth";
+import { isAdmin } from "@/lib/auth";
 import { deleteEgg, getEgg, updateEgg } from "@/lib/eggs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
-  if (!(await isAuthor())) {
-    return NextResponse.json({ error: "先输入作者口令" }, { status: 401 });
+  // 彩蛋管理是管理员专属
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: "只有管理员能管彩蛋" }, { status: 401 });
   }
   const { id } = await ctx.params;
   if (!getEgg(id)) return NextResponse.json({ error: "这个彩蛋不存在" }, { status: 404 });
@@ -28,8 +29,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  if (!(await isAuthor())) {
-    return NextResponse.json({ error: "先输入作者口令" }, { status: 401 });
+  // 彩蛋管理是管理员专属
+  if (!(await isAdmin())) {
+    return NextResponse.json({ error: "只有管理员能管彩蛋" }, { status: 401 });
   }
   const { id } = await ctx.params;
   deleteEgg(id);

@@ -4,6 +4,7 @@ import { ArrowLeft, ChatTeardropText, EnvelopeSimple, Notebook } from "@phosphor
 import { isReader } from "@/lib/auth";
 import { recordGuestVisitFor } from "@/lib/visitors";
 import { listReplies, listSeens } from "@/lib/marks";
+import { actorName } from "@/lib/reader";
 import { PenGate } from "@/components/write/PenGate";
 import { DoodleDivider } from "@/components/journal/DoodleDivider";
 import { Sticker } from "@/components/journal/Sticker";
@@ -39,7 +40,7 @@ function entryHref(type: string, entryId: string, entryDate: string): string {
   return `/journal?date=${entryDate}`;
 }
 
-/** 她的痕迹：她盖过的已阅印章、页脚寄回来的评论（文字/表情/图），解锁本子的两人都能进这一页 */
+/** 两人的痕迹：各自盖过的已阅印章、页脚留下的评论（文字/表情/图），都标了是谁留的 */
 export default async function MarksPage() {
   await recordGuestVisitFor("/write/marks");
   if (!(await isReader())) return <PenGate />;
@@ -99,6 +100,7 @@ export default async function MarksPage() {
                   )}
                   <p className="mt-2 flex flex-wrap items-center gap-x-2 font-round text-[11px] tracking-wider text-ink-soft">
                     <EnvelopeSimple weight="fill" className="size-3.5 text-rose-deep/60" />
+                    <span className="font-bold text-ink">{actorName(r.actor)}</span>
                     <Link href={entryHref(r.entryType, r.entryId, r.entryDate)} className="font-bold text-rose-deep hover:opacity-75">
                       {entryLabel(t, r.entryType, r.entryTitle)}
                     </Link>
@@ -132,6 +134,7 @@ export default async function MarksPage() {
                   <span className="inline-flex shrink-0 rotate-3 items-center rounded-full border-2 border-rose-deep/50 px-2.5 py-0.5 font-round text-[10px] font-bold tracking-widest text-rose-deep/80">
                     {t("marks.seen")}
                   </span>
+                  <span className="shrink-0 font-round text-[11px] font-bold tracking-wider text-ink">{actorName(s.actor)}</span>
                   <Link
                     href={entryHref(s.entryType, s.entryId, s.entryDate)}
                     className="min-w-0 flex-1 truncate font-bold text-ink hover:text-rose-deep"

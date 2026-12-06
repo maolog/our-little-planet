@@ -62,7 +62,7 @@ export type EntryDTO = {
   /** 入库/最后修改时间（ISO）：后台「本子里的一切」展示用 */
   created_at?: string;
   updated_at?: string;
-  /** 发布者：author = 他（作者口令），reader = 她（读者密码）；旧数据没有 */
+  /** 发布者：两个账号的 id（author / reader）；旧数据没有 */
   created_by?: "author" | "reader";
 };
 

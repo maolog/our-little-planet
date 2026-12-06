@@ -7,9 +7,10 @@ export const zhCN = {
   "meta.quotes": "语录墙",
   "meta.timeline": "大事记",
   "meta.screenings": "放映室",
-  "meta.marks": "她的痕迹",
+  "meta.marks": "两人的痕迹",
   "meta.schedule": "排片 · 放映室",
   "meta.visitors": "访客记录",
+  "meta.settings": "本子信息",
   "meta.someday": "Someday",
 } as const;
 

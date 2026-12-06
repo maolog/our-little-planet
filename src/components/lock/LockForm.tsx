@@ -5,15 +5,14 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Lock, LockKeyOpen } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { BookFlip } from "./BookFlip";
-import { READER_NAME } from "@/lib/reader";
 import { useT } from "@/i18n/LocaleProvider";
 
-/** 日记本锁扣：输入那串只有你们俩懂的密码。
+/** 日记本锁扣：用户名 + 密码进来（两人各用各的账号，权限一样）。
  *  解开的瞬间不急着跳页——锁扣先弹开，然后全屏演一段「翻开本子」，翻页演完再进首页。
- *  这里是给她（读者）用的门：读者会话一年有效，不用「记住设备」；
- *  作者请去 /write 登录，那边才有 30 天记住选项 */
+ *  还没改过默认密码的账号，登录成功直接带去 /account 改密 */
 export function LockForm({ next, demoHint }: { next?: string; demoHint?: string }) {
   const t = useT();
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,9 +35,15 @@ export function LockForm({ next, demoHint }: { next?: string; demoHint?: string 
       const res = await fetch("/api/lock", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ username, password }),
       });
       if (res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { mustChange?: boolean };
+        // 首登还没改过默认密码：直接去 /account（不用演翻页）
+        if (data.mustChange) {
+          window.location.href = "/account";
+          return;
+        }
         // 刚设置解锁 cookie，必须全页跳转让服务端重新渲染；客户端路由会撞 RSC 缓存。
         // 跳之前先把「锁扣弹开 + 翻开本子」演完（减少动态偏好的读者直接走）
         if (reduce) {
@@ -87,23 +92,36 @@ export function LockForm({ next, demoHint }: { next?: string; demoHint?: string 
           </AnimatePresence>
         </p>
         <h1 className="mt-4 text-3xl font-bold">
-          {opened ? t("lock.title.opened") : t("lock.title.closed", { name: READER_NAME })}
+          {opened ? t("lock.title.opened") : t("lock.title.closed")}
         </h1>
         <p className="mt-3 text-ink-soft">
           {opened ? t("lock.sub.opened") : t("lock.sub.closed")}
         </p>
+        <input
+          type="text"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          placeholder={t("lock.username")}
+          autoFocus
+          autoComplete="username"
+          disabled={opened}
+          aria-label={t("lock.username.aria")}
+          className={cn(
+            "mt-7 w-full rounded-2xl border-2 bg-paper px-4 py-3 text-center text-lg placeholder:text-ink-soft/50",
+            error ? "border-rose-deep/60" : "border-ink/15 focus:border-rose"
+          )}
+        />
         <input
           ref={inputRef}
           type="password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder={t("lock.placeholder")}
-          autoFocus
-          autoComplete="off"
+          autoComplete="current-password"
           disabled={opened}
           aria-label={t("lock.aria")}
           className={cn(
-            "mt-7 w-full rounded-2xl border-2 bg-paper px-4 py-3 text-center text-lg tracking-[0.3em] placeholder:tracking-normal placeholder:text-ink-soft/50",
+            "mt-4 w-full rounded-2xl border-2 bg-paper px-4 py-3 text-center text-lg tracking-[0.3em] placeholder:tracking-normal placeholder:text-ink-soft/50",
             error ? "border-rose-deep/60" : "border-ink/15 focus:border-rose"
           )}
         />
@@ -111,11 +129,15 @@ export function LockForm({ next, demoHint }: { next?: string; demoHint?: string 
         {demoHint && (
           <p className="mt-3 rounded-full bg-butter/50 px-3 py-1.5 text-xs font-bold text-ink-soft">🌱 {demoHint}</p>
         )}
-        <button type="submit" disabled={busy || opened || password.length === 0} className="btn-primary mt-6 w-full justify-center">
+        <button
+          type="submit"
+          disabled={busy || opened || password.length === 0 || username.length === 0}
+          className="btn-primary mt-6 w-full justify-center"
+        >
           <LockKeyOpen weight="bold" className="size-5" />
           {opened ? t("lock.cta.opened") : busy ? t("lock.cta.busy") : t("lock.cta.closed")}
         </button>
-        {/* 不是她也没关系：访客模式随处可以进，看公开的那些就好 */}
+        {/* 不进来也没关系：访客模式随处可以进，看公开的那些就好 */}
         <button
           type="button"
           onClick={goHome}

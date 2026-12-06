@@ -26,9 +26,9 @@ export type EntryInput = {
   layout?: unknown;
   /** 相册标签（「青海之行」这类）：存照片/手账页可贴，相册墙按它筛选 */
   tags?: string[];
-  /** 访客模式：public = 不登录也能看；缺省 private = 仅她（输密码）可见 */
+  /** 访客模式：public = 不登录也能看；缺省 private = 仅登录后可见 */
   visibility?: "public" | "private";
-  /** 发布者：缺省 author（他，作者口令）；她用读者密码发布时传 reader */
+  /** 发布者：缺省 author；另一个账号发的传 reader（登录接口按当前用户记） */
   createdBy?: "author" | "reader";
 };
 

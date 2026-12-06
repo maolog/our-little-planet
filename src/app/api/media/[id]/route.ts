@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getMediaById, mediaPath, posterKey, posterName, thumbKey, thumbName, type MediaRow } from "@/lib/media";
 import { MEDIA_DIR } from "@/lib/db";
-import { isAuthor, isEggUnlocked, isReader } from "@/lib/auth";
+import { currentUserId, isEggUnlocked, isReader } from "@/lib/auth";
 import { listEggs } from "@/lib/eggs";
 import { sanitizeTags } from "@/lib/tags";
 import { upsertTags } from "@/lib/tagStore";
@@ -16,7 +16,7 @@ import { todayLocal } from "@/lib/ids";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 彩蛋里的照片对「拆开过这个彩蛋」的访客开放（她凭彩蛋密码进来，不需要手账读者密码）；
+/** 彩蛋里的照片对「拆开过这个彩蛋」的访客开放（凭彩蛋密码进来，不需要登录）；
  *  覆盖照片本身和它的实况配对视频 */
 async function eggUnlockedForMedia(row: MediaRow): Promise<boolean> {
   for (const egg of listEggs()) {
@@ -120,7 +120,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       db.prepare(
         `INSERT INTO entries (id, type, title, body, entry_date, published, created_by, created_at, updated_at)
          VALUES (?, 'photo', NULL, '', ?, 1, ?, ?, ?)`
-      ).run(target, body.entryDate, (await isAuthor()) ? "author" : "reader", now, now);
+      ).run(target, body.entryDate, (await currentUserId()) ?? "reader", now, now);
     }
     if (!oldEntryId || oldEntryId !== target) {
       db.prepare("UPDATE media SET entry_id = ? WHERE id = ?").run(target, id);

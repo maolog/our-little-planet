@@ -135,11 +135,13 @@ export const en: Record<keyof MediaMessages, string> = {
   "quote.first": "Pin a sticky note",
 
   // —— Seen stamp / comment box ——
-  "stamp.seen": "Seen by her",
-  "stamp.seenAria": "Seen by her, {date}",
+  "stamp.seen": "Seen",
+  "stamp.seenAria": "Seen, {date}",
+  "stamp.seenBy": "Seen by {name}",
+  "stamp.seenByAria": "Seen by {name}, {date}",
   "stamp.busy": "Stamping…",
   "stamp.hint": "Stamp it once read",
-  "comment.heading": "Write back to him",
+  "comment.heading": "Leave a note",
   "comment.ph": "After reading this page, want to say something?",
   "comment.imgOnly": "Images only, please",
   "comment.imgFail": "Couldn't upload this image, try again?",
