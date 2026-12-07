@@ -12,5 +12,6 @@ export const zhTW: Record<keyof MetaMessages, string> = {
   "meta.schedule": "排片 · 放映室",
   "meta.visitors": "訪客記錄",
   "meta.settings": "本子資訊",
+  "meta.users": "用戶管理",
   "meta.someday": "Someday",
 };

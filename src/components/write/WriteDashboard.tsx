@@ -26,6 +26,7 @@ import {
   Stack,
   Sticker,
   TrashSimple,
+  Users,
   VideoCamera,
   X,
 } from "@phosphor-icons/react";
@@ -866,6 +867,14 @@ function DashboardInner({
             >
               <FilmSlate weight="fill" className="size-4" />
               {t("wd.screenings")}
+            </Link>
+            {/* 用户管理：新增/改名改密/删除账号，只有管理员能进 */}
+            <Link
+              href="/write/users"
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-mist px-4 py-2 text-sm font-bold text-ink transition-all duration-300 ease-spring hover:-translate-y-px"
+            >
+              <Users weight="fill" className="size-4" />
+              {t("wd.users")}
             </Link>
           </>
         )}

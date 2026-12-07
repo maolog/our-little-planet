@@ -11,6 +11,7 @@ export const zhCN = {
   "meta.schedule": "排片 · 放映室",
   "meta.visitors": "访客记录",
   "meta.settings": "本子信息",
+  "meta.users": "用户管理",
   "meta.someday": "Someday",
 } as const;
 

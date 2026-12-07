@@ -88,11 +88,13 @@ export function authorCookieOpts(remember: boolean) {
   return { ...COOKIE_OPTS, maxAge: hours * 3600 };
 }
 
-/** 当前登录的用户 id（'author' | 'reader'）；没登录返回 null。
- *  作者会话优先（拿着笔的一定是登录状态），其次读者会话 */
+/** 当前登录的用户 id（'author' | 'reader' 或管理台新建用户的随机 id）；没登录返回 null。
+ *  作者会话优先（拿着笔的一定是登录状态），其次读者会话。
+ *  签名对了还要 users 表里查得到人：账号被删后旧 cookie 立即失效，不等过期 */
 export async function currentUserId(): Promise<string | null> {
   const c = await cookies();
-  return validAuthorToken(c.get(AUTHOR_COOKIE)?.value) ?? validReaderToken(c.get(READER_COOKIE)?.value);
+  const uid = validAuthorToken(c.get(AUTHOR_COOKIE)?.value) ?? validReaderToken(c.get(READER_COOKIE)?.value);
+  return uid && findUser(uid) ? uid : null;
 }
 
 /** 登录了就能翻开本子（两人都算） */
@@ -100,10 +102,12 @@ export async function isReader(): Promise<boolean> {
   return (await currentUserId()) !== null;
 }
 
-/** 拿着笔（任一用户的限时写作会话）：发内容、编辑内容靠它 */
+/** 拿着笔（任一用户的限时写作会话）：发内容、编辑内容靠它。
+ *  同 currentUserId：账号被删后旧作者会话立即失效 */
 export async function isAuthor(): Promise<boolean> {
   const c = await cookies();
-  return validAuthorToken(c.get(AUTHOR_COOKIE)?.value) !== null;
+  const uid = validAuthorToken(c.get(AUTHOR_COOKIE)?.value);
+  return uid !== null && findUser(uid) !== null;
 }
 
 /** 当前登录用户行（读者或作者会话都认）；没登录返回 null */

@@ -12,5 +12,6 @@ export const en: Record<keyof MetaMessages, string> = {
   "meta.schedule": "Schedule · Screening room",
   "meta.visitors": "Visitor log",
   "meta.settings": "Book info",
+  "meta.users": "Users",
   "meta.someday": "Someday",
 };
