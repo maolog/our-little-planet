@@ -100,8 +100,13 @@ export function TopNav({
   const rowRef = useRef<HTMLDivElement>(null);
   const stripRef = useRef<HTMLDivElement>(null);
   const moreBoxRef = useRef<HTMLDivElement>(null);
+  const moreMenuRef = useRef<HTMLUListElement>(null);
+  const outerRef = useRef<HTMLDivElement>(null);
   const [cutCount, setCutCount] = useState<number | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  // 下拉菜单挂在外层容器上（页签行的 overflow-x-auto 会把绝对定位的菜单裁掉）：
+  // 打开那一刻量「更多」按钮相对外层的位置，右缘对齐按钮右缘，往左展开不超出容器
+  const [moreMenuPos, setMoreMenuPos] = useState<{ right: number; top: number } | null>(null);
   const [fading, setFading] = useState(false);
   const cut = cutCount === null ? visibleTabs.length : Math.min(cutCount, visibleTabs.length);
   const folded = visibleTabs.slice(cut);
@@ -171,11 +176,30 @@ export function TopNav({
     if (row) setFading(row.scrollWidth > row.clientWidth + 1);
   }, [cut, tabKey, t]);
 
+  /** 开/关「更多」：打开时量按钮相对外层容器的位置，菜单据此挂在容器上（逃出滚动行的裁剪） */
+  const toggleMore = () => {
+    if (!moreOpen) {
+      const box = moreBoxRef.current;
+      const outer = outerRef.current;
+      if (box && outer) {
+        const b = box.getBoundingClientRect();
+        const o = outer.getBoundingClientRect();
+        setMoreMenuPos({ right: o.right - b.right, top: b.bottom - o.top + 8 });
+      }
+      setMoreOpen(true);
+    } else {
+      setMoreOpen(false);
+    }
+  };
+
   // 「更多」点外面关、按 Esc 关；跳了页也关（指向同一路径的链接不会触发 pathname 变化，链接自身 onClick 兜底）
   useEffect(() => {
     if (!moreOpen) return;
     const onDoc = (e: MouseEvent) => {
-      if (moreBoxRef.current && !moreBoxRef.current.contains(e.target as Node)) setMoreOpen(false);
+      const target = e.target as Node;
+      const inButton = moreBoxRef.current?.contains(target) ?? false;
+      const inMenu = moreMenuRef.current?.contains(target) ?? false;
+      if (!inButton && !inMenu) setMoreOpen(false);
     };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMoreOpen(false);
     document.addEventListener("mousedown", onDoc);
@@ -198,7 +222,7 @@ export function TopNav({
           <span className="hidden text-lg font-bold md:inline">{title}</span>
         </Link>
         {/* 页签全放在顶栏（桌面/移动端同一排）。放不下时自动收縮：塞不下的折进「更多」下拉 */}
-        <div className="relative min-w-0 flex-1">
+        <div ref={outerRef} className="relative min-w-0 flex-1">
           {/* 隐形量尺：永远渲染全部页签 + 「更多」+「记一笔」，量宽度用（不占位、点不着） */}
           <div
             aria-hidden
@@ -222,7 +246,11 @@ export function TopNav({
               </span>
             )}
           </div>
-          <div ref={rowRef} className="no-scrollbar flex items-center gap-1 overflow-x-auto sm:gap-1.5">
+          <div
+            ref={rowRef}
+            onScroll={() => moreOpen && setMoreOpen(false)}
+            className="no-scrollbar flex items-center gap-1 overflow-x-auto sm:gap-1.5"
+          >
             {visibleTabs.slice(0, cut).map(({ href, labelKey, icon: Icon, active }) => (
               <Link
                 key={href}
@@ -239,10 +267,10 @@ export function TopNav({
               </Link>
             ))}
             {folded.length > 0 && (
-              <div ref={moreBoxRef} className="relative shrink-0">
+              <div ref={moreBoxRef} className="shrink-0">
                 <button
                   type="button"
-                  onClick={() => setMoreOpen((v) => !v)}
+                  onClick={toggleMore}
                   aria-label={t("nav.more")}
                   aria-expanded={moreOpen}
                   aria-haspopup="menu"
@@ -256,35 +284,6 @@ export function TopNav({
                   <DotsThree weight="fill" className="size-4 shrink-0" />
                   {t("nav.more")}
                 </button>
-                <AnimatePresence>
-                  {moreOpen && (
-                    <motion.ul
-                      role="menu"
-                      initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -6, scale: 0.96 }}
-                      transition={{ duration: 0.18 }}
-                      className="absolute left-0 top-full z-50 mt-2 min-w-36 rounded-2xl border border-ink/10 bg-card p-1.5 shadow-lifted"
-                    >
-                      {folded.map(({ href, labelKey, icon: Icon, active }) => (
-                        <li key={href}>
-                          <Link
-                            href={href}
-                            role="menuitem"
-                            onClick={() => setMoreOpen(false)}
-                            className={cn(
-                              "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition",
-                              isActive(href) ? active : "text-ink-soft hover:bg-ink/5 hover:text-ink"
-                            )}
-                          >
-                            <Icon weight="fill" className="size-4 shrink-0" />
-                            {t(labelKey)}
-                          </Link>
-                        </li>
-                      ))}
-                    </motion.ul>
-                  )}
-                </AnimatePresence>
               </div>
             )}
             {showCta && (
@@ -302,6 +301,39 @@ export function TopNav({
               </Link>
             )}
           </div>
+          {/* 「更多」下拉挂在外层容器上：页签行的 overflow-x-auto 会把绝对定位的菜单整个裁掉。
+              位置在打开那一刻量好（右缘对齐按钮右缘），行一滚动就收起，不会脱节 */}
+          <AnimatePresence>
+            {moreOpen && moreMenuPos && folded.length > 0 && (
+              <motion.ul
+                ref={moreMenuRef}
+                role="menu"
+                initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                transition={{ duration: 0.18 }}
+                style={{ right: moreMenuPos.right, top: moreMenuPos.top }}
+                className="absolute z-50 min-w-36 rounded-2xl border border-ink/10 bg-card p-1.5 shadow-lifted"
+              >
+                {folded.map(({ href, labelKey, icon: Icon, active }) => (
+                  <li key={href}>
+                    <Link
+                      href={href}
+                      role="menuitem"
+                      onClick={() => setMoreOpen(false)}
+                      className={cn(
+                        "flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-bold transition",
+                        isActive(href) ? active : "text-ink-soft hover:bg-ink/5 hover:text-ink"
+                      )}
+                    >
+                      <Icon weight="fill" className="size-4 shrink-0" />
+                      {t(labelKey)}
+                    </Link>
+                  </li>
+                ))}
+              </motion.ul>
+            )}
+          </AnimatePresence>
           {/* 只有行里真的滑得动才亮渐隐边：收縮后放得下就不该暗示「还能滑」 */}
           {fading && (
             <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-paper to-transparent" />

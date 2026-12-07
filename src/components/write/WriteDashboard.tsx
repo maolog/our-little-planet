@@ -810,8 +810,8 @@ function DashboardInner({
         </Link>
       </header>
 
-      {/* 工作台标签 */}
-      <div className="mt-7 flex gap-2 overflow-x-auto no-scrollbar">
+      {/* 工作台标签：管理入口多，放不下就换行（横向滚动+隐藏滚动条会把末尾按钮裁掉半颗） */}
+      <div className="mt-7 flex flex-wrap gap-2">
         {(
           [
             // 一个类型都没批到的她不给「写一页」，只留「本子里的一切」
